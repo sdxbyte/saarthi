@@ -1157,7 +1157,7 @@ export const ForexGoldFuelView: React.FC<ForexGoldFuelViewProps> = ({
                   {isNe ? 'क्षेत्रीय डिपो अनुसार इन्धन दर' : 'Regional Depot Retail Tariffs'}
                 </h3>
                 <a
-                  href="https://nepaloil.com.np/notices"
+                  href="https://noc.org.np/retailprice"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline inline-flex items-center gap-1"
@@ -1198,8 +1198,8 @@ export const ForexGoldFuelView: React.FC<ForexGoldFuelViewProps> = ({
             <Info className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0 mt-0.5" />
             <span>
               {isNe
-                ? 'आधिकारिक प्रेस विज्ञप्ति र डिपो मूल्य परिवर्तनका लागि नेपाल आयल निगमको वेबसाइट (nepaloil.com.np) मा जाँच गर्नुहोस्।'
-                : 'For official press releases, IOC import cost revisions, and depot bulletins, verify directly at nepaloil.com.np.'}
+                ? 'आधिकारिक प्रेस विज्ञप्ति र डिपो मूल्य परिवर्तनका लागि नेपाल आयल निगमको वेबसाइट (noc.org.np) मा जाँच गर्नुहोस्।'
+                : 'For official press releases, IOC import cost revisions, and depot bulletins, verify directly at noc.org.np.'}
             </span>
           </div>
         </div>

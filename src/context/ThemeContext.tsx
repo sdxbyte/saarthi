@@ -99,3 +99,14 @@ export function useTheme(): ThemeContextValue {
   }
   return ctx;
 }
+
+export function useOptionalTheme(): ThemeContextValue {
+  const ctx = useContext(ThemeContext);
+  if (ctx) return ctx;
+  return {
+    themePreference: 'dark',
+    resolvedTheme: 'dark',
+    setThemePreference: () => {},
+    toggleTheme: () => {},
+  };
+}

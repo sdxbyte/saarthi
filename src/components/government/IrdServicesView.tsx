@@ -450,7 +450,7 @@ export const IrdServicesView: React.FC<IrdServicesViewProps> = ({ currentLang, t
                   </div>
                   <p><strong>Taxpayer:</strong> {clearanceResult.taxPayerName}</p>
                   <p><strong>Return Form:</strong> {clearanceResult.taxReturnCategory}</p>
-                  <p><strong>Verified Issue Date:</strong> {clearanceResult.issueDate} B.S. (2026-08-05 A.D.)</p>
+                  <p><strong>Verified Issue Date:</strong> {clearanceResult.issueDate} B.S.</p>
                 </div>
               ) : (
                 <div className="flex items-center gap-2 text-xs font-semibold text-red-500">

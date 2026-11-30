@@ -20,6 +20,7 @@ import {
   sendFirebasePasswordReset,
   signInWithEmailAccount,
   signInWithGoogleAccount,
+  signInWithGoogleCredentialToken,
   signOutFirebaseAccount,
   signUpWithEmailAccount,
 } from '../lib/firebase';
@@ -76,7 +77,8 @@ interface SyncAuthContextValue {
   isCloudSyncVerified: boolean;
   userProfile: UserProfile;
   setLocalUserProfile: (profile: UserProfile) => void;
-  signInGoogle: () => Promise<void>;
+  signInGoogle: () => Promise<{ launchedExternalBrowser?: boolean } | void>;
+  signInWithGoogleToken: (idToken: string) => Promise<void>;
   signInEmail: (email: string, password: string) => Promise<void>;
   signUpEmail: (email: string, password: string, displayName?: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
@@ -416,7 +418,14 @@ export const SyncAuthProvider: React.FC<{
   }, [activeCloudUid, devanagariNumerals, preferredLang, preferredTheme]);
 
   const signInGoogle = useCallback(async () => {
-    await signInWithGoogleAccount();
+    const res = await signInWithGoogleAccount();
+    if (res?.launchedExternalBrowser) {
+      return { launchedExternalBrowser: true };
+    }
+  }, []);
+
+  const signInWithGoogleToken = useCallback(async (idToken: string) => {
+    await signInWithGoogleCredentialToken(idToken);
   }, []);
 
   const signInEmail = useCallback(async (email: string, password: string) => {
@@ -635,6 +644,7 @@ export const SyncAuthProvider: React.FC<{
       userProfile,
       setLocalUserProfile,
       signInGoogle,
+      signInWithGoogleToken,
       signInEmail,
       signUpEmail,
       sendPasswordReset,
@@ -688,6 +698,7 @@ export const SyncAuthProvider: React.FC<{
       setLocalUserProfile,
       signInEmail,
       signInGoogle,
+      signInWithGoogleToken,
       signOutAll,
       signUpEmail,
       syncError,

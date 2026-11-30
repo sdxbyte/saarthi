@@ -9,7 +9,7 @@ export interface DataProvenance {
   sourcePublishedAtAd: string;
   retrievedAtIso: string;
   lastVerifiedAtIso: string;
-  verificationMethod: 'STRICT_FIELD_COMPARE' | 'OFFICIAL_API_DIGEST' | 'PUBLIC_DOCUMENT_AUDIT';
+  verificationMethod: 'STRICT_FIELD_COMPARE' | 'OFFICIAL_API_DIGEST' | 'PUBLIC_DOCUMENT_AUDIT' | 'PENDING_VERIFICATION';
   rawHash?: string;
   normalizedHash?: string;
   freshnessState: 'FRESH' | 'AGING' | 'STALE' | 'UNAVAILABLE';

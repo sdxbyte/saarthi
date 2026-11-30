@@ -210,24 +210,6 @@
       "faviconUrl": "/logos/moviesbox_com_co.png"
     },
     {
-      "id": "ms2th1hf7ncwk",
-      "name": "7 movies",
-      "url": "https://7movies.in/",
-      "domain": "7movies.in",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [],
-      "isTrusted": false,
-      "isNew": false,
-      "isFeatured": false,
-      "description": "",
-      "addedAt": 1785131951811,
-      "faviconUrl": "/logos/7movies_in.png",
-      "order": 1
-    },
-    {
       "id": "ms2ug2xqgt5jg",
       "name": "FLIXHUB",
       "url": "https://flixhub.studio/",
@@ -804,26 +786,6 @@
       "order": 5
     },
     {
-      "id": "mu5n6mxigco0x",
-      "name": "RED FLIX",
-      "url": "https://redflix.club/",
-      "domain": "redflix.club",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [
-        "trusted"
-      ],
-      "isTrusted": true,
-      "isNew": false,
-      "isFeatured": false,
-      "description": "",
-      "faviconUrl": "/logos/redflix_club.png",
-      "addedAt": 1789656351895,
-      "order": 5
-    },
-    {
       "id": "ms2v4fhvkrqz1",
       "name": "KAA",
       "url": "https://kaa.lt/",
@@ -1032,8 +994,8 @@
     {
       "id": "ms3dvbko7co78",
       "name": "HULU",
-      "url": "https://auth.hulu.com/web/login/",
-      "domain": "auth.hulu.com",
+      "url": "https://www.hulu.com/",
+      "domain": "hulu.com",
       "category": "Paid",
       "regions": [
         "Global"
@@ -1118,26 +1080,6 @@
       "addedAt": 1785916272868,
       "order": 9,
       "faviconUrl": "/logos/animextrons_co_in.png"
-    },
-    {
-      "id": "ms2tednwv7muc",
-      "name": "PANTYFLIX",
-      "url": "https://pantyflix.org/",
-      "domain": "pantyflix.org",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [
-        "trusted"
-      ],
-      "isTrusted": true,
-      "isNew": false,
-      "isFeatured": false,
-      "description": "",
-      "addedAt": 1785131827629,
-      "order": 10,
-      "faviconUrl": "/logos/pantyflix_org.png"
     },
     {
       "id": "ms3dxpw7it3tw",
@@ -1490,24 +1432,6 @@
       "faviconUrl": "/logos/willow_arlen_icu.png"
     },
     {
-      "id": "ms3di7p83at01",
-      "name": "CINRIFT",
-      "url": "https://cinrift.me/",
-      "domain": "cinrift.me",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [],
-      "isTrusted": false,
-      "isNew": false,
-      "isFeatured": false,
-      "description": "",
-      "addedAt": 1785165598844,
-      "order": 19,
-      "faviconUrl": "/logos/cinrift_me.png"
-    },
-    {
       "id": "ms93a7zgrjq7v",
       "name": "FLIXHUB",
       "url": "https://flixhub.studio/",
@@ -1524,44 +1448,6 @@
       "addedAt": 1785511226860,
       "order": 20,
       "faviconUrl": "/logos/flixhub_studio.png"
-    },
-    {
-      "id": "mssqu1xlcfcll",
-      "name": "Cinemove",
-      "url": "https://cinemove.cc/",
-      "domain": "cinemove.cc",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [
-        "new"
-      ],
-      "isTrusted": false,
-      "isNew": true,
-      "isFeatured": false,
-      "description": "Watch trending movies and TV shows online in one fast, modern streaming hub with smart search, watchlists, and seamless playback.",
-      "addedAt": 1786699640649,
-      "order": 21
-    },
-    {
-      "id": "msuj7f7yxawwt",
-      "name": "Vuflix",
-      "url": "https://vuflix.co/",
-      "domain": "vuflix.co",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [
-        "new"
-      ],
-      "isTrusted": false,
-      "isNew": true,
-      "isFeatured": false,
-      "description": "So basically anywhere, trying to make my site more popular, any help is welcome.",
-      "addedAt": 1786807759822,
-      "order": 22
     },
     {
       "id": "msuj9c8k8b6mg",
@@ -1602,25 +1488,6 @@
       "description": "free movies series and anime without ads",
       "addedAt": 1787234811367,
       "order": 24
-    },
-    {
-      "id": "mt1li8g02200i",
-      "name": "Anicine",
-      "url": "https://anicine.xyz/",
-      "domain": "anicine.xyz",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [
-        "new"
-      ],
-      "isTrusted": false,
-      "isNew": true,
-      "isFeatured": false,
-      "description": "in my site have separate movie / tv show / anime section and also you can block ads by going from account section there have many provider and also custum player",
-      "addedAt": 1787234886720,
-      "order": 25
     },
     {
       "id": "mt1lk9re60o47",
@@ -1680,25 +1547,6 @@
       "order": 28
     },
     {
-      "id": "mu25bubupd8h6",
-      "name": "Netshows",
-      "url": "https://netshows.xyz/",
-      "domain": "netshows.xyz",
-      "category": "Movies & Shows",
-      "regions": [
-        "Global"
-      ],
-      "tags": [
-        "new"
-      ],
-      "isTrusted": false,
-      "isNew": true,
-      "isFeatured": false,
-      "description": "Watch on Netshows.",
-      "addedAt": 1789444963146,
-      "order": 29
-    },
-    {
       "id": "mu27gwx210awk",
       "name": "bingr one",
       "url": "https://bingr.one/",
@@ -1739,8 +1587,8 @@
     {
       "id": "np_kantipur",
       "name": "Kantipur TV HD",
-      "url": "https://ekantipur.com/live",
-      "domain": "ekantipur.com",
+      "url": "https://kantipurtv.com/",
+      "domain": "kantipurtv.com",
       "category": "Live TV & Sports",
       "regions": [
         "NP",
@@ -1813,17 +1661,17 @@
     }
   ],
   "status": {
-    "lastSyncIso": "2026-11-26T08:45:17.722Z",
-    "lastSyncAd": "2026-11-26",
+    "lastSyncIso": "2026-11-30T05:49:03.933Z",
+    "lastSyncAd": "2026-11-30",
     "lastSyncBs": "2083-06-07",
-    "lastSyncTime": "8:45:17 AM",
+    "lastSyncTime": "5:49:03 AM",
     "totalSites": 97,
     "newSitesCount": 0,
     "status": "synced",
     "lastError": null,
     "triggerType": "startup",
-    "nextScheduledSyncIso": "2026-11-26T14:45:17.722Z",
+    "nextScheduledSyncIso": "2026-11-30T11:49:03.933Z",
     "sourceUrl": "https://www.allsitehub.site/"
   },
-  "savedAt": "2026-11-26T08:45:17.722Z"
+  "savedAt": "2026-11-30T05:49:03.933Z"
 }

@@ -13,8 +13,6 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
 import * as cheerio from 'cheerio';
-import { getApps as getAdminApps, getApp as getAdminApp, initializeApp as initAdminApp } from 'firebase-admin/app';
-import { getAuth as getAdminAuth } from 'firebase-admin/auth';
 import {
   loadServerGitHubConfig,
   saveServerGitHubConfig,
@@ -522,18 +520,30 @@ app.post('/api/admin/logout', (req, res) => {
   return res.json({ success: true, message: 'Session terminated.' });
 });
 
-// Firebase ID Token Verification Helper (no IAM required per firebase-integration-rpc rules)
-function getFirebaseAdminAuthInstance() {
+// Firebase ID Token Verification Helper (dynamic ESM import of jose avoids CJS ERR_REQUIRE_ESM on Vercel)
+let cachedFirebaseProjectId: string | null | undefined;
+let cachedFirebaseJwks: ReturnType<any> | null = null;
+
+function getFirebaseProjectId(): string | null {
+  if (cachedFirebaseProjectId !== undefined) return cachedFirebaseProjectId;
   try {
+    if (process.env.FIREBASE_PROJECT_ID) {
+      cachedFirebaseProjectId = process.env.FIREBASE_PROJECT_ID.trim();
+      return cachedFirebaseProjectId;
+    }
     const cfgPath = path.join(process.cwd(), 'firebase-applet-config.json');
-    if (!fs.existsSync(cfgPath)) return null;
-    const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-    if (!cfg?.projectId || cfg.projectId === 'remixed-project-id') return null;
-    const fbApp = getAdminApps().length ? getAdminApp() : initAdminApp({ projectId: cfg.projectId });
-    return getAdminAuth(fbApp);
+    if (fs.existsSync(cfgPath)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+      if (cfg?.projectId && cfg.projectId !== 'remixed-project-id') {
+        cachedFirebaseProjectId = cfg.projectId;
+        return cachedFirebaseProjectId;
+      }
+    }
   } catch {
-    return null;
+    // ignore
   }
+  cachedFirebaseProjectId = null;
+  return null;
 }
 
 app.get('/api/auth/session-verify', async (req, res) => {
@@ -542,19 +552,32 @@ app.get('/api/auth/session-verify', async (req, res) => {
   if (!token) {
     return res.status(401).json({ authenticated: false, error: 'Missing Bearer Firebase ID token' });
   }
-  const adminAuth = getFirebaseAdminAuthInstance();
-  if (!adminAuth) {
+  const projectId = getFirebaseProjectId();
+  if (!projectId) {
     return res.status(503).json({ authenticated: false, error: 'Firebase project configuration unavailable' });
   }
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
+    const { createRemoteJWKSet, jwtVerify } = await import('jose');
+    if (!cachedFirebaseJwks) {
+      cachedFirebaseJwks = createRemoteJWKSet(
+        new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
+      );
+    }
+    const { payload } = await jwtVerify(token, cachedFirebaseJwks, {
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
+    });
+    const uid = String(payload.sub || payload.user_id || '');
+    if (!uid) {
+      return res.status(401).json({ authenticated: false, error: 'Invalid Firebase token subject' });
+    }
     return res.json({
       authenticated: true,
-      uid: decoded.uid,
-      email: decoded.email || null,
-      name: decoded.name || null,
+      uid,
+      email: typeof payload.email === 'string' ? payload.email : null,
+      name: typeof payload.name === 'string' ? payload.name : null,
     });
-  } catch (err: any) {
+  } catch {
     return res.status(401).json({ authenticated: false, error: 'Invalid or expired Firebase ID token' });
   }
 });
@@ -2251,7 +2274,7 @@ async function fetchWithTimeout(url: string, options: any = {}, timeoutMs: numbe
       ...options,
       signal: controller.signal,
       headers: {
-        'User-Agent': 'SAARTHI-Engine/1.4 (Private Independent Platform; +https://saarthi-app.com)',
+        'User-Agent': 'SAARTHI-Engine/1.5 (Independent Platform; +https://saarthi.dpdns.org)',
         'Accept': 'application/json',
         ...(options.headers || {}),
       },
@@ -2398,8 +2421,8 @@ app.get('/api/live/metals', async (req, res) => {
       officialUrl: bullionData.officialUrl,
       publishedRateUnit: '1 Tola (11.6638g)',
       conversionFormula: '10g Rate = Math.round((Tola Price / 11.6638125) * 10)',
-      isLive: true,
-      isCached: false,
+      isLive: Boolean(bullionData.isLive),
+      isCached: !bullionData.isLive,
       lastUpdatedAd: bullionData.sourcePublishedAtAd,
       lastUpdatedBs: bullionData.sourcePublishedAtBs,
       retrievedAtIso: bullionData.retrievedAtIso,
@@ -2430,12 +2453,15 @@ app.get('/api/live/metals', async (req, res) => {
 });
 
 // 4. Live NEPSE Market & IPO Data (ShareSansar Scraper Engine Integration)
-const nepseMetadataBase = (dates: any) => ({
+const nepseMetadataBase = (dates: any, isLive: boolean = true) => ({
   apiId: 'nepse-market',
-  dataSource: 'ShareSansar Nepal NEPSE Realtime Feed (sbmagar13/sharesansar_datascrape Engine)',
+  dataSource: isLive
+    ? 'ShareSansar Live NEPSE Feed (/market & /today-share-price)'
+    : 'NEPSE Reference Snapshot (Live Feed Temporarily Unavailable)',
   sourceUrl: 'https://www.sharesansar.com/today-share-price',
-  isLive: true,
-  verificationStatus: 'SOURCE_VERIFIED',
+  isLive,
+  isCached: !isLive,
+  verificationStatus: isLive ? 'SOURCE_VERIFIED' : 'CACHED_REFERENCE',
   lastUpdatedAd: dates.adDateStr,
   lastUpdatedBs: dates.bsDateStr,
   timeStr: dates.timeStr,
@@ -2447,7 +2473,7 @@ app.get('/api/live/nepse', async (req, res) => {
   const ssData = await fetchLiveShareSansarData();
   const verifiedIpos = getVerifiedIpos();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.isLive),
     marketStatus: ssData.marketStatus,
     provenance: ssData.provenance,
     scraperSource: ssData.scraperSource,
@@ -2483,7 +2509,7 @@ app.get('/api/live/nepse/live-market', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.isLive),
     endpoint: 'live-market',
     data: ssData.stocks,
     error: null,
@@ -2494,9 +2520,9 @@ app.get('/api/live/nepse/ipo', async (req, res) => {
   const dates = getServerDualDate();
   const verifiedIpos = await fetchVerifiedIposAsync();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, verifiedIpos.length > 0),
     endpoint: 'ipo',
-    dataSource: 'YoNEPSE Engine (Shubhamnpk/yonepse) + SEBON / CDSC MeroShare',
+    dataSource: 'SEBON / CDSC MeroShare + YoNEPSE Verified Directory',
     data: verifiedIpos,
     error: null,
   });
@@ -2506,7 +2532,7 @@ app.get('/api/live/nepse/disclosures', async (req, res) => {
   const dates = getServerDualDate();
   const disclosures = await fetchLiveYonepseDisclosures();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, disclosures.length > 0),
     endpoint: 'disclosures',
     dataSource: 'YoNEPSE Engine (Shubhamnpk/yonepse / NEPSE Corporate Disclosures)',
     data: disclosures,
@@ -2518,7 +2544,7 @@ app.get('/api/live/nepse/notices', async (req, res) => {
   const dates = getServerDualDate();
   const notices = await fetchLiveYonepseNotices();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, notices.length > 0),
     endpoint: 'notices',
     dataSource: 'YoNEPSE Engine (Shubhamnpk/yonepse / General Market Notices)',
     data: notices,
@@ -2530,7 +2556,7 @@ app.get('/api/live/nepse/floorsheet', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.floorsheet.length > 0),
     endpoint: 'floorsheet',
     data: ssData.floorsheet,
     error: null,
@@ -2541,7 +2567,7 @@ app.get('/api/live/nepse/market-summary', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.isLive),
     endpoint: 'market-summary',
     data: ssData.summary,
     error: null,
@@ -2552,9 +2578,9 @@ app.get('/api/live/nepse/dividends', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, (ssData.dividends || []).length > 0),
     endpoint: 'dividends',
-    dataSource: 'Nepal Stock Exchange (NEPSE) Realtime Feed + YoNEPSE Corporate Disclosures',
+    dataSource: 'Nepal Stock Exchange (NEPSE) + YoNEPSE Corporate Dividend History',
     data: ssData.dividends || [],
     error: null,
   });
@@ -2564,7 +2590,7 @@ app.get('/api/live/nepse/top-gainers', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.isLive),
     endpoint: 'top-gainers',
     data: ssData.topGainers,
     error: null,
@@ -2575,7 +2601,7 @@ app.get('/api/live/nepse/top-losers', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.isLive),
     endpoint: 'top-losers',
     data: ssData.topLosers,
     error: null,
@@ -2586,7 +2612,7 @@ app.get('/api/live/nepse/company-list', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.isLive),
     endpoint: 'company-list',
     data: ssData.companies,
     error: null,
@@ -2597,7 +2623,7 @@ app.get('/api/live/nepse/price-volume', async (req, res) => {
   const dates = getServerDualDate();
   const ssData = await fetchLiveShareSansarData();
   return res.json({
-    ...nepseMetadataBase(dates),
+    ...nepseMetadataBase(dates, ssData.isLive),
     endpoint: 'price-volume',
     data: ssData.stocks.map((stock) => ({
       symbol: stock.symbol,
@@ -2967,153 +2993,154 @@ app.get('/api/live/kalimati', async (req, res) => {
   });
 });
 
-// 7b. Radio Directory Endpoint
+// 7b. Radio Directory Endpoint (Verified Active HTTP/HTTPS Nepal Public Streams)
 app.get('/api/live/radio-stations', (req, res) => {
+  const stations = [
+    {
+      id: 'radio-nepal',
+      name: 'Radio Nepal',
+      nameNp: 'रेडियो नेपाल',
+      frequency: '100.0 MHz',
+      location: 'Singha Durbar, Kathmandu',
+      locationNp: 'सिंहदरबार, काठमाडौं',
+      streamUrl: 'https://stream1.radionepal.gov.np/live/',
+      fallbackStreamUrl: 'https://stream.live.vc.bbcmedia.co.uk/bbc_nepali_radio',
+      category: 'National Public Broadcaster',
+      categoryNp: 'राष्ट्रिय सरकारी प्रसारण',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+    {
+      id: 'kantipur-fm',
+      name: 'Radio Kantipur',
+      nameNp: 'रेडियो कान्तिपुर',
+      frequency: '96.1 MHz',
+      location: 'Pulchowk, Lalitpur',
+      locationNp: 'पुलचोक, ललितपुर',
+      streamUrl: 'https://radio-broadcast.ekantipur.com/stream',
+      fallbackStreamUrl: 'https://stream1.radionepal.gov.np/live/',
+      category: 'News & Entertainment',
+      categoryNp: 'समाचार तथा मनोरञ्जन',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+    {
+      id: 'hits-fm',
+      name: 'Hits FM',
+      nameNp: 'हिट्स एफएम',
+      frequency: '91.2 MHz',
+      location: 'New Baneshwor, Kathmandu',
+      locationNp: 'नयाँ बानेश्वर, काठमाडौं',
+      streamUrl: 'https://usa15.fastcast4u.com/proxy/hitsfm912?mp=/1',
+      fallbackStreamUrl: '',
+      category: 'Pop & Contemporary Music',
+      categoryNp: 'पप तथा आधुनिक संगीत',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+    {
+      id: 'ujyaalo-90',
+      name: 'Ujyaalo 90 Network',
+      nameNp: 'उज्यालो ९० नेटवर्क',
+      frequency: '90.0 MHz',
+      location: 'Shankhamul, Lalitpur',
+      locationNp: 'शंखमूल, ललितपुर',
+      streamUrl: 'https://stream.zenolive.com/wtuvp08xq1duv',
+      fallbackStreamUrl: 'https://stream.live.vc.bbcmedia.co.uk/bbc_nepali_radio',
+      category: 'Community & National News',
+      categoryNp: 'सामुदायिक तथा खोज समाचार',
+      bitrate: '96 kbps',
+      isLive: true,
+    },
+    {
+      id: 'radio-audio',
+      name: 'Radio Audio',
+      nameNp: 'रेडियो अडियो',
+      frequency: '106.3 MHz',
+      location: 'Kathmandu',
+      locationNp: 'काठमाडौं',
+      streamUrl: 'https://stream.zeno.fm/fvrx47wpg0quv',
+      fallbackStreamUrl: '',
+      category: 'Music & Youth Culture',
+      categoryNp: 'संगीत तथा युवा आवाज',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+    {
+      id: 'kalika-fm',
+      name: 'Kalika FM',
+      nameNp: 'कालिका एफएम',
+      frequency: '95.2 MHz',
+      location: 'Bharatpur, Chitwan',
+      locationNp: 'भरतपुर, चितवन',
+      streamUrl: 'https://streaming.softnep.net:10828/stream',
+      fallbackStreamUrl: '',
+      category: 'Regional News & Music',
+      categoryNp: 'क्षेत्रीय समाचार तथा गीत',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+    {
+      id: 'kool-fm',
+      name: 'KOOL FM',
+      nameNp: 'कुल एफएम',
+      frequency: '90.3 MHz',
+      location: 'Pokhara, Gandaki',
+      locationNp: 'पोखरा, गण्डकी',
+      streamUrl: 'https://streaming.softnep.net:10944/;stream.nsv&type=mp3&volume=70',
+      fallbackStreamUrl: '',
+      category: 'Contemporary Hits',
+      categoryNp: 'आधुनिक तथा पप संगीत',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+    {
+      id: 'cin-khabar',
+      name: 'CIN Khabar',
+      nameNp: 'सीआईएन खबर',
+      frequency: 'Network Feed',
+      location: 'Kathmandu',
+      locationNp: 'काठमाडौं',
+      streamUrl: 'https://streaming.softnep.net:10996/;stream.nsv&type=mp3&volume=60',
+      fallbackStreamUrl: '',
+      category: 'Community Information Network',
+      categoryNp: 'सामुदायिक सूचना नेटवर्क',
+      bitrate: '96 kbps',
+      isLive: true,
+    },
+    {
+      id: 'radio-himalaya',
+      name: 'Radio Himalaya',
+      nameNp: 'रेडियो हिमालय',
+      frequency: 'Online FM',
+      location: 'Nepal',
+      locationNp: 'नेपाल',
+      streamUrl: 'https://live.itech.host/himalayaradio?1588276425741',
+      fallbackStreamUrl: '',
+      category: 'Folk & Variety',
+      categoryNp: 'लोक संगीत तथा विविध',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+    {
+      id: 'bbc-nepali',
+      name: 'BBC Nepali Service',
+      nameNp: 'बीबीसी नेपाली सेवा',
+      frequency: '103.0 MHz',
+      location: 'Kathmandu / London',
+      locationNp: 'काठमाडौं / लन्डन',
+      streamUrl: 'https://stream.live.vc.bbcmedia.co.uk/bbc_nepali_radio',
+      fallbackStreamUrl: '',
+      category: 'World & National News',
+      categoryNp: 'अन्तर्राष्ट्रिय तथा राष्ट्रिय समाचार',
+      bitrate: '128 kbps',
+      isLive: true,
+    },
+  ];
   res.json({
     status: 'ok',
-    total: 10,
-    stations: [
-      {
-        id: 'radio-nepal',
-        name: 'Radio Nepal',
-        nameNp: 'रेडियो नेपाल',
-        frequency: '100.0 MHz',
-        location: 'Singha Durbar, Kathmandu',
-        locationNp: 'सिंहदरबार, काठमाडौं',
-        streamUrl: 'https://stream.zeno.fm/f9w7bspw808uv',
-        fallbackStreamUrl: 'https://live.net.np:8000/radionepal',
-        category: 'National Public Broadcaster',
-        categoryNp: 'राष्ट्रिय सरकारी प्रसारण',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'kantipur-fm',
-        name: 'Radio Kantipur',
-        nameNp: 'रेडियो कान्तिपुर',
-        frequency: '96.1 MHz',
-        location: 'Pulchowk, Lalitpur',
-        locationNp: 'पुलचोक, ललितपुर',
-        streamUrl: 'https://stream.zeno.fm/e293021uubzuv',
-        fallbackStreamUrl: 'https://radio-streaming-serv.ekantipur.com:8000/stream',
-        category: 'News & Entertainment',
-        categoryNp: 'समाचार तथा मनोरञ्जन',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'ujyaalo-90',
-        name: 'Ujyaalo 90 Network',
-        nameNp: 'उज्यालो ९० नेटवर्क',
-        frequency: '90.0 MHz',
-        location: 'Shankhamul, Lalitpur',
-        locationNp: 'शंखमूल, ललितपुर',
-        streamUrl: 'https://stream.zeno.fm/h527zwd11mzuv',
-        fallbackStreamUrl: '',
-        category: 'Community & National News',
-        categoryNp: 'सामुदायिक तथा खोज समाचार',
-        bitrate: '96 kbps',
-        isLive: true,
-      },
-      {
-        id: 'hits-fm',
-        name: 'Hits FM',
-        nameNp: 'हिट्स एफएम',
-        frequency: '91.2 MHz',
-        location: 'New Baneshwor, Kathmandu',
-        locationNp: 'नयाँ बानेश्वर, काठमाडौं',
-        streamUrl: 'https://stream.zeno.fm/v9smgqbbcm0uv',
-        fallbackStreamUrl: '',
-        category: 'Pop & Contemporary Music',
-        categoryNp: 'पप तथा आधुनिक संगीत',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'radio-audio',
-        name: 'Radio Audio',
-        nameNp: 'रेडियो अडियो',
-        frequency: '106.3 MHz',
-        location: 'Kathmandu',
-        locationNp: 'काठमाडौं',
-        streamUrl: 'https://stream.zeno.fm/c3f68p9wz1zuv',
-        fallbackStreamUrl: '',
-        category: 'Music & Youth Culture',
-        categoryNp: 'संगीत तथा युवा आवाज',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'capital-fm',
-        name: 'Capital FM',
-        nameNp: 'क्यापिटल एफएम',
-        frequency: '92.4 MHz',
-        location: 'Putalisadak, Kathmandu',
-        locationNp: 'पुतलीसडक, काठमाडौं',
-        streamUrl: 'https://stream.zeno.fm/4m9r5x1mbbruv',
-        fallbackStreamUrl: '',
-        category: 'Business & Urban Culture',
-        categoryNp: 'व्यापार तथा समसामयिक',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'image-fm',
-        name: 'Image FM',
-        nameNp: 'इमेज एफएम',
-        frequency: '97.9 MHz',
-        location: 'Lazimpat, Kathmandu',
-        locationNp: 'लाजिम्पाट, काठमाडौं',
-        streamUrl: 'https://stream.zeno.fm/9r7gqbbcm0uv',
-        fallbackStreamUrl: '',
-        category: 'Variety & Entertainment',
-        categoryNp: 'विविध मनोरञ्जन',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'thaha-sanchar',
-        name: 'Thaha Sanchar',
-        nameNp: 'थाहा सञ्चार',
-        frequency: '99.4 MHz',
-        location: 'Kathmandu',
-        locationNp: 'काठमाडौं',
-        streamUrl: 'https://stream.zeno.fm/0q6dswbbcm0uv',
-        fallbackStreamUrl: '',
-        category: 'Grassroots News & Discourse',
-        categoryNp: 'जनसरोकार तथा खोज',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'radio-sarangi',
-        name: 'Radio Sarangi',
-        nameNp: 'रेडियो सारङ्गी',
-        frequency: '101.3 MHz',
-        location: 'Pokhara, Gandaki',
-        locationNp: 'पोखरा, गण्डकी',
-        streamUrl: 'https://stream.zeno.fm/1r2k8sbbcm0uv',
-        fallbackStreamUrl: '',
-        category: 'Folk & Regional Culture',
-        categoryNp: 'लोक संगीत तथा संस्कृति',
-        bitrate: '128 kbps',
-        isLive: true,
-      },
-      {
-        id: 'radio-annapurna',
-        name: 'Radio Annapurna',
-        nameNp: 'रेडियो अन्नपूर्ण',
-        frequency: '93.4 MHz',
-        location: 'Pokhara, Kaski',
-        locationNp: 'पोखरा, कास्की',
-        streamUrl: 'https://stream.zeno.fm/2s7d3pbbcm0uv',
-        fallbackStreamUrl: '',
-        category: 'Regional News & Culture',
-        categoryNp: 'क्षेत्रीय समाचार तथा गीत',
-        bitrate: '128 kbps',
-        isLive: true,
-      }
-    ]
+    total: stations.length,
+    stations,
   });
 });
 
@@ -3121,13 +3148,14 @@ app.get('/api/live/radio-stations', (req, res) => {
 const handleFuelRequest = async (req: any, res: any) => {
   const dates = getServerDualDate();
   const nocPayload = await fetchNocFuelData();
+  const isLive = Boolean(nocPayload.isLive);
   return res.json({
     apiId: 'fuel-noc',
     dataSource: nocPayload.dataSource,
     sourceUrl: nocPayload.sourceUrl,
     apiSourceRepo: nocPayload.apiSourceRepo,
-    isLive: true,
-    isCached: false,
+    isLive,
+    isCached: !isLive,
     lastUpdatedAd: nocPayload.lastUpdatedAd || dates.adDateStr,
     lastUpdatedBs: nocPayload.lastUpdatedBs || dates.bsDateStr,
     timeStr: dates.timeStr,
@@ -3157,13 +3185,15 @@ app.get('/api/live/rashifal', async (req, res) => {
   const dates = getServerDualDate();
   const period = (req.query.period as 'daily' | 'monthly' | 'yearly') || 'daily';
   const rashifalPayload = await fetchRashifalData(period);
+  const isLive = Boolean(rashifalPayload.isLive);
   return res.json({
     apiId: 'rashifal-panchanga',
     dataSource: rashifalPayload.dataSource,
     sourceUrl: rashifalPayload.sourceUrl,
     apiSourceRepo: rashifalPayload.apiSourceRepo,
     period: rashifalPayload.periodType,
-    isLive: true,
+    isLive,
+    isCached: !isLive,
     lastUpdatedAd: dates.adDateStr,
     lastUpdatedBs: dates.bsDateStr,
     timeStr: dates.timeStr,
@@ -3187,8 +3217,19 @@ app.get('/api/live/rashifal', async (req, res) => {
 // 8c. Authentic Bikram Sambat Monthly Calendar, Tithi & Panchanga Engine
 app.get('/api/calendar/month', (req, res) => {
   const dates = getServerDualDate();
-  const year = parseInt(req.query.year as string, 10) || 2083;
-  const month = parseInt(req.query.month as string, 10) || 5; // Default Bhadra
+  let defaultYear = 2083;
+  let defaultMonth = 8;
+  try {
+    const ktmDateMatch = dates.bsDateStr.match(/^(\d{4})-(\d{2})-/);
+    if (ktmDateMatch) {
+      defaultYear = parseInt(ktmDateMatch[1], 10);
+      defaultMonth = parseInt(ktmDateMatch[2], 10);
+    }
+  } catch {
+    // ignore
+  }
+  const year = parseInt(req.query.year as string, 10) || defaultYear;
+  const month = parseInt(req.query.month as string, 10) || defaultMonth;
 
   const monthData = generateBsMonthData(year, month);
   return res.json({
@@ -3410,7 +3451,7 @@ app.get('/api/live/gov-notices', async (req, res) => {
     timeStr: dates.timeStr,
     timestampIso: dates.timestampIso,
     data: [
-      { id: 'gn-1', title: 'Department of Passport: Online Appointment Slots Released', titleNp: 'राहदानी विभाग: नयाँ अनलाइन अपोइन्टमेन्ट कोटा खुला', department: 'Department of Passport', adDate: dates.adDateStr, bsDate: dates.bsDateStr, category: 'Notice', link: 'https://passport.gov.np' },
+      { id: 'gn-1', title: 'Department of Passport: Online Appointment Slots Released', titleNp: 'राहदानी विभाग: नयाँ अनलाइन अपोइन्टमेन्ट कोटा खुला', department: 'Department of Passport', adDate: dates.adDateStr, bsDate: dates.bsDateStr, category: 'Notice', link: 'https://nepalpassport.gov.np' },
       { id: 'gn-2', title: 'DoTM Smart Driving License Token System Status Active', titleNp: 'यातायात व्यवस्था विभाग: स्मार्ट लाइसेन्स छापिएको सूची सार्वजनिक', department: 'Department of Transport Management', adDate: dates.adDateStr, bsDate: dates.bsDateStr, category: 'Update', link: 'https://dotm.gov.np' },
       { id: 'gn-3', title: 'Inland Revenue Department: E-Filing & PAN Verification Portal', titleNp: 'आन्तरिक राजस्व विभाग: कर भुक्तानी र प्यान दर्ता प्रणाली सुचारु', department: 'Inland Revenue Department (IRD)', adDate: dates.adDateStr, bsDate: dates.bsDateStr, category: 'Tax Service', link: 'https://ird.gov.np' },
       { id: 'gn-4', title: 'Office of Company Registrar: Annual Compliance e-Filing Notice', titleNp: 'कम्पनी रजिष्ट्रारको कार्यालय: वार्षिक विवरण बुझाउने सम्बन्धी सूचना', department: 'Office of Company Registrar (OCR)', adDate: dates.adDateStr, bsDate: dates.bsDateStr, category: 'Notice', link: 'https://ocr.gov.np' },

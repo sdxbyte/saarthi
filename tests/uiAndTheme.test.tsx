@@ -4,6 +4,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { IDBFactory } from 'fake-indexeddb';
+
+vi.mock('@capacitor/browser', () => ({
+  Browser: {
+    open: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
+  },
+}));
+
 import { ThemeProvider, useTheme } from '../src/context/ThemeContext';
 import { LanguageProvider, useLanguage } from '../src/context/LanguageContext';
 import { GlobalTimeProvider } from '../src/context/GlobalTimeContext';
@@ -417,6 +425,33 @@ describe('SAARTHI UI, Design System, Zero-Mock & Offline Vault Tests', () => {
       refreshSpy.mockRestore();
       subSpy.mockRestore();
       snapSpy.mockRestore();
+    }
+  });
+
+  it('opens external URLs in Chrome Custom Tabs inside APK and via window.open on web', async () => {
+    const apiClient = await import('../src/utils/apiClient');
+    const capBrowser = await import('@capacitor/browser');
+    const externalLinks = await import('../src/utils/externalLinks');
+
+    vi.mocked(capBrowser.Browser.open).mockClear();
+    const windowOpenSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const nativeSpy = vi.spyOn(apiClient, 'isNativeAndroidShell');
+
+    try {
+      nativeSpy.mockReturnValue(true);
+      await externalLinks.openExternalUrl('https://nrb.org.np/forex');
+      expect(capBrowser.Browser.open).toHaveBeenCalledWith({
+        url: 'https://nrb.org.np/forex',
+        presentationStyle: 'fullscreen',
+        toolbarColor: '#0B1F3A',
+      });
+
+      nativeSpy.mockReturnValue(false);
+      await externalLinks.openExternalUrl('https://nrb.org.np/forex');
+      expect(windowOpenSpy).toHaveBeenCalledWith('https://nrb.org.np/forex', '_blank', 'noopener,noreferrer');
+    } finally {
+      nativeSpy.mockRestore();
+      windowOpenSpy.mockRestore();
     }
   });
 });

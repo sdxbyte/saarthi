@@ -7,6 +7,7 @@ import {
   GoogleAuthProvider,
   sendEmailVerification,
   sendPasswordResetEmail,
+  signInWithCredential,
   signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
@@ -20,6 +21,8 @@ import {
   getFirestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { isNativeAndroidShell } from '../utils/apiClient';
+import { openExternalUrl } from '../utils/externalLinks';
 
 export enum OperationType {
   CREATE = 'create',
@@ -127,25 +130,25 @@ export async function checkRedirectAuthResult() {
   }
 }
 
-export async function signInWithGoogleAccount() {
-  const inNativeApk =
-    typeof window !== 'undefined' &&
-    ((window as any)?.Capacitor?.isNativePlatform?.() ||
-      import.meta.env.VITE_IS_NATIVE_APK === 'true' ||
-      window.location?.protocol === 'capacitor:' ||
-      (window.location?.protocol === 'https:' && window.location?.hostname === 'localhost'));
+export async function signInWithGoogleCredentialToken(idToken: string) {
+  const cleaned = idToken.trim();
+  if (!cleaned) {
+    throw new Error('Missing Google ID token.');
+  }
+  const credential = GoogleAuthProvider.credential(cleaned);
+  return signInWithCredential(auth, credential);
+}
+
+export async function signInWithGoogleAccount(): Promise<{ launchedExternalBrowser?: boolean } | any> {
+  if (isNativeAndroidShell()) {
+    await openExternalUrl('https://saarthi.dpdns.org/auth-apk?source=apk');
+    return { launchedExternalBrowser: true };
+  }
 
   try {
     return await signInWithPopup(auth, googleProvider);
   } catch (err: any) {
     const code = err?.code || '';
-    if (inNativeApk) {
-      const wrapped: any = new Error(
-        'Google popup sign-in is blocked inside the Android WebView. Use Cloud Email & Password below with your same email to sync seamlessly with the website.'
-      );
-      wrapped.code = 'auth/webview-google-blocked';
-      throw wrapped;
-    }
     if (
       code === 'auth/popup-blocked' ||
       code === 'auth/operation-not-supported-in-this-environment'

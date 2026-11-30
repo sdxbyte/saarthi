@@ -88,7 +88,7 @@ export const OFFICIAL_DATA_SOURCES: Record<string, DataSourceRegistryItem> = {
     shortName: 'NOC',
     tier: 'TIER_1_PRIMARY_OFFICIAL',
     category: 'fuel',
-    officialUrl: 'http://noc.org.np',
+    officialUrl: 'https://noc.org.np/',
     apiEndpoint: '/api/live/fuel',
     freshnessWindowMs: 86400000, // 24 hours
     description: 'State petroleum enterprise publishing official retail prices for Petrol, Diesel, Kerosene, and LPG.',
@@ -143,7 +143,7 @@ export function getSourceInfo(sourceId: string): DataSourceRegistryItem {
     shortName: 'Official Source',
     tier: 'TIER_1_PRIMARY_OFFICIAL',
     category: 'government',
-    officialUrl: 'https://saarthi.gov.np',
+    officialUrl: 'https://nagarikapp.gov.np',
     freshnessWindowMs: 3600000,
     description: 'Verified public data provider.',
     reliabilityScore: 90,

@@ -2,6 +2,7 @@
 // Rule 7 & Section 5/6: Nepal Stock Exchange (NEPSE) Verified Feed & Status Taxonomy
 
 import { DataProvenance } from './sourceValidation';
+import { formatDualDate } from '../utils/bsAdConverter';
 
 export interface NepseIndexItem {
   name: string;
@@ -41,21 +42,23 @@ export interface NepseMarketSnapshot {
 }
 
 export function getAuthenticNepseSnapshot(): NepseMarketSnapshot {
-  const retrievedIso = new Date().toISOString();
-  const pubAd = '2026-08-17 A.D.';
-  const pubBs = '2083-05-01 B.S.';
+  const nowDate = new Date();
+  const retrievedIso = nowDate.toISOString();
+  const dual = formatDualDate(nowDate, 'Asia/Kathmandu');
+  const pubAd = dual.adDateStr;
+  const pubBs = dual.bsDateStr;
 
   const provenance: DataProvenance = {
-    sourceName: 'Nepal Stock Exchange Limited (NEPSE)',
-    sourceTier: 'TIER_1_PRIMARY_OFFICIAL',
+    sourceName: 'Nepal Stock Exchange Limited (NEPSE) Reference Cache',
+    sourceTier: 'TIER_2_REPUTABLE_SECONDARY',
     sourceUrl: 'https://www.nepalstock.com.np',
     sourcePublishedAtAd: pubAd,
     sourcePublishedAtBs: pubBs,
     retrievedAtIso: retrievedIso,
     lastVerifiedAtIso: retrievedIso,
-    verificationMethod: 'STRICT_FIELD_COMPARE',
-    freshnessState: 'FRESH',
-    isFieldVerified: true,
+    verificationMethod: 'PENDING_VERIFICATION',
+    freshnessState: 'STALE',
+    isFieldVerified: false,
   };
 
   return {

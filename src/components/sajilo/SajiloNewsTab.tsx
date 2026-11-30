@@ -1,158 +1,206 @@
-import React, { useState } from 'react';
-import { Newspaper, ExternalLink, Sparkles, Filter, CheckCircle2 } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ExternalLink, RefreshCw, AlertTriangle } from 'lucide-react';
+import { triggerHaptic } from '../../utils/appFeedback';
 
 interface SajiloNewsTabProps {
   currentLang: 'en' | 'ne';
   devanagariNumerals: boolean;
 }
 
-interface NewsItem {
+interface LiveNewsItem {
   id: string;
-  titleEn: string;
-  titleNp: string;
-  publisher: string;
-  category: 'national' | 'finance' | 'tech' | 'gov';
-  timeAgo: string;
+  headlineEn: string;
+  headlineNp?: string;
+  sourceName: string;
   sourceUrl: string;
-  snippetEn: string;
-  snippetNp: string;
+  category: string;
+  publishedAtBs?: string;
+  publishedAtAd?: string;
+  summaryEn?: string;
+  summaryNp?: string;
 }
 
-const NEWS_ARTICLES: NewsItem[] = [
-  {
-    id: 'n-1',
-    titleEn: 'Nepal Rastra Bank Issues Directive on Digital Payments & Cross-Border QR Interoperability',
-    titleNp: 'नेपाल राष्ट्र बैंकद्वारा डिजिटल भुक्तानी तथा अन्तरदेशीय क्युआर सम्बन्धी नयाँ निर्देशन जारी',
-    publisher: 'Nepal Rastra Bank (NRB)',
-    category: 'finance',
-    timeAgo: '2 hours ago',
-    sourceUrl: 'https://nrb.org.np',
-    snippetEn: 'Central bank permits expanded interoperability for retail cross-border merchant payments between Nepal and India.',
-    snippetNp: 'नेपाल र भारतबीच खुद्रा व्यापारी भुक्तानीका लागि अन्तर-आबद्धता थप विस्तार गर्न केन्द्रीय बैंकको स्वीकृति।',
-  },
-  {
-    id: 'n-2',
-    titleEn: 'Department of Transport Launches Automated License Renewal Tracking System',
-    titleNp: 'यातायात व्यवस्था विभागद्वारा स्वचालित लाइसेन्स नवीकरण ट्र्याकिङ प्रणाली सुरु',
-    publisher: 'Department of Transport Management (DoTM)',
-    category: 'gov',
-    timeAgo: '4 hours ago',
-    sourceUrl: 'https://dotm.gov.np',
-    snippetEn: 'Citizens can now track smart driving license printing queue and dispatch status online.',
-    snippetNp: 'सेवाग्राहीले अब स्मार्ट चालक अनुमतिपत्र छपाइ र वितरणको स्थिति अनलाइनबाटै हेर्न सक्ने।',
-  },
-  {
-    id: 'n-3',
-    titleEn: 'NEPSE Crosses 2,740 Mark as Hydropower and Commercial Banking Lead Heavy Turnover',
-    titleNp: 'जलविद्युत र बैंकिङ समूहको उत्साहले नेप्से परिसूचक २,७४० अंक पार, ७.८ अर्बको कारोबार',
-    publisher: 'ShareSansar / MeroLagani',
-    category: 'finance',
-    timeAgo: '5 hours ago',
-    sourceUrl: 'https://sharesansar.com',
-    snippetEn: 'Positive market sentiment pushes benchmark index up by 24 points amid robust institutional participation.',
-    snippetNp: 'बजारमा लगानीकर्ताको मनोबल उच्च रहँदा नेप्से परिसूचक २४ अंकले वृद्धि, कारोबार रकममा उल्लेख्य सुधार।',
-  },
-  {
-    id: 'n-4',
-    titleEn: 'Kalimati Market Reports High Inflow of Local Organic Produce; Vegetable Tariffs Stabilize',
-    titleNp: 'कालिमाटी बजारमा स्थानीय तरकारीको आपूर्ति वृद्धि, अधिकांश कृषि उपजको मूल्य स्थिर',
-    publisher: 'KFVMDB Official Notice',
-    category: 'national',
-    timeAgo: '7 hours ago',
-    sourceUrl: 'https://kalimatimarket.gov.np',
-    snippetEn: 'Seasonal inflow from Kavre, Dhading, and Makwanpur keeps wholesale vegetable rates affordable.',
-    snippetNp: 'काभ्रे, धादिङ र मकवानपुरबाट ताजा तरकारीको आपूर्ति बढेसँगै खुद्रा मूल्यमा स्थिरता आएको छ।',
-  },
-  {
-    id: 'n-5',
-    titleEn: 'Nepal Telecom Completes Fiber-to-the-Home Expansion Across 15 Additional Remote Municipalities',
-    titleNp: 'नेपाल टेलिकमद्वारा थप १५ दुर्गम पालिकाहरूमा तीव्र गतिको एफटिटिएच (FTTH) फाइबर सेवा विस्तार',
-    publisher: 'Nepal Telecom (NTC)',
-    category: 'tech',
-    timeAgo: '1 day ago',
-    sourceUrl: 'https://ntc.net.np',
-    snippetEn: 'High-speed broadband network now covers mountainous municipal centres for civic administration.',
-    snippetNp: 'उच्च गतिको ब्रोडब्यान्ड इन्टरनेट अब हिमाली तथा दुर्गम पालिका केन्द्रहरूमा पनि उपलब्ध भएको छ।',
-  },
-];
-
-export const SajiloNewsTab: React.FC<SajiloNewsTabProps> = ({ currentLang, devanagariNumerals }) => {
+export const SajiloNewsTab: React.FC<SajiloNewsTabProps> = ({ currentLang }) => {
+  const isNe = currentLang === 'ne';
   const [activeCat, setActiveCat] = useState<string>('all');
+  const [articles, setArticles] = useState<LiveNewsItem[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const filteredNews = NEWS_ARTICLES.filter((n) => activeCat === 'all' || n.category === activeCat);
+  const loadLiveNews = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/live/news');
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const json = await res.json();
+      const raw = Array.isArray(json?.data) ? json.data : Array.isArray(json?.articles) ? json.articles : [];
+      const mapped: LiveNewsItem[] = raw
+        .filter((item: any) => item && (item.headlineEn || item.title))
+        .map((item: any, idx: number) => ({
+          id: item.id || `news-${idx}`,
+          headlineEn: item.headlineEn || item.title || '',
+          headlineNp: item.headlineNp || item.titleNp || item.headlineEn || item.title || '',
+          sourceName: item.sourceName || item.source || item.publisher || 'Verified Feed',
+          sourceUrl: item.sourceUrl || item.url || 'https://nepalnews.com',
+          category: String(item.category || 'national').toLowerCase(),
+          publishedAtBs: item.publishedAtBs,
+          publishedAtAd: item.publishedAtAd || item.publishedAt,
+          summaryEn: item.summaryEn || item.summary || '',
+          summaryNp: item.summaryNp || item.summaryEn || item.summary || '',
+        }));
+      setArticles(mapped);
+    } catch {
+      setErrorMsg(
+        isNe
+          ? 'आधिकारिक समाचार फिड हाल उपलब्ध छैन।'
+          : 'Official news feed is currently unavailable.'
+      );
+      setArticles([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [isNe]);
+
+  useEffect(() => {
+    void loadLiveNews();
+  }, [loadLiveNews]);
+
+  const filteredNews = articles.filter((n) => {
+    if (activeCat === 'all') return true;
+    const cat = n.category;
+    if (activeCat === 'finance') return /fin|econ|bank|market|nepse|biz/.test(cat);
+    if (activeCat === 'gov') return /gov|civic|polic|law|notice/.test(cat);
+    if (activeCat === 'tech') return /tech|digital|it|science/.test(cat);
+    return /nat|gen|nep|daily/.test(cat) || cat === activeCat;
+  });
 
   return (
-    <div className="space-y-6">
-      <div className="p-4 rounded-xl bg-[#14161b] border border-[#262a31] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h3 className="font-bold text-sm text-[#edeef0]">
-            {currentLang === 'ne' ? 'प्रमाणित समाचार तथा सरकारी सूचनाहरू' : 'Verified Nepal News & Official Notices'}
+    <div className="space-y-5">
+      <div className="p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <h3 className="font-semibold text-sm sm:text-base text-[#0B1F3A] dark:text-white">
+            {isNe ? 'प्रमाणित समाचार तथा सरकारी सूचनाहरू' : 'Verified Nepal News & Official Notices'}
           </h3>
-          <p className="text-xs text-[#8b909b]">
-            {currentLang === 'ne' ? 'नेपाल राष्ट्र बैंक, मन्त्रालयहरू र आधिकारिक प्रकाशनहरूको ताजा अपडेट' : 'Curated feed from trusted public publishers with direct links to source'}
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            {isNe
+              ? 'नेपालका विश्वसनीय समाचार र सार्वजनिक निकायका प्रत्यक्ष अपडेटहरू'
+              : 'Live articles aggregated from verified Nepal publishers with direct original links'}
           </p>
         </div>
-        <div className="text-xs font-mono text-emerald-400">Authentic Public Sources</div>
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('light');
+            void loadLiveNews();
+          }}
+          disabled={loading}
+          className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-[#0B1220] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-center shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-blue-600 dark:text-blue-400' : ''}`} />
+          <span>{isNe ? 'ताजा गर्नुहोस्' : 'Refresh'}</span>
+        </button>
       </div>
 
-      {/* Filter Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      {/* Category Filter Tabs */}
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
         {[
           { id: 'all', labelEn: 'All News', labelNp: 'सबै समाचार' },
-          { id: 'gov', labelEn: 'Govt Notices', labelNp: 'सरकारी सूचना' },
-          { id: 'finance', labelEn: 'Finance & Economy', labelNp: 'अर्थतन्त्र' },
+          { id: 'gov', labelEn: 'Govt & Civic', labelNp: 'सरकारी सूचना' },
+          { id: 'finance', labelEn: 'Finance & Market', labelNp: 'अर्थतन्त्र' },
           { id: 'national', labelEn: 'National', labelNp: 'राष्ट्रिय' },
           { id: 'tech', labelEn: 'Technology', labelNp: 'प्रविधि' },
         ].map((c) => (
           <button
             key={c.id}
-            onClick={() => setActiveCat(c.id)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors whitespace-nowrap ${
+            type="button"
+            onClick={() => {
+              triggerHaptic('light');
+              setActiveCat(c.id);
+            }}
+            className={`min-h-[40px] px-3.5 rounded-xl text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeCat === c.id
-                ? 'bg-[#00e599]/20 text-[#00e599] border border-[#00e599]/40 font-bold'
-                : 'bg-[#14161b] text-[#8b909b] hover:text-[#edeef0] border border-[#262a31]'
+                ? 'bg-[#0B1F3A] dark:bg-blue-600 text-white'
+                : 'bg-white dark:bg-[#0F172A] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-blue-400'
             }`}
           >
-            {currentLang === 'ne' ? c.labelNp : c.labelEn}
+            {isNe ? c.labelNp : c.labelEn}
           </button>
         ))}
       </div>
 
-      {/* Articles List */}
-      <div className="space-y-3">
-        {filteredNews.map((article) => (
-          <article
-            key={article.id}
-            className="p-4 rounded-xl bg-[#14161b] border border-[#262a31] hover:border-[#00e599]/40 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-          >
-            <div className="space-y-1 min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-[10px] font-mono text-[#8b909b]">
-                <span className="text-[#00e599] font-bold">{article.publisher}</span>
-                <span>•</span>
-                <span>{article.timeAgo}</span>
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((k) => (
+            <div
+              key={k}
+              className="p-4 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 space-y-2 animate-pulse"
+            >
+              <div className="h-3 w-40 bg-slate-200 dark:bg-slate-800 rounded" />
+              <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-800 rounded" />
+              <div className="h-3 w-full bg-slate-100 dark:bg-slate-800/60 rounded" />
+            </div>
+          ))}
+        </div>
+      ) : errorMsg ? (
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#0F172A] border border-amber-200 dark:border-amber-800 flex items-center gap-3 text-xs text-amber-800 dark:text-amber-300">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      ) : filteredNews.length === 0 ? (
+        <div className="p-6 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
+          {isNe
+            ? 'यस श्रेणीमा हाल कुनै समाचार उपलब्ध छैन।'
+            : 'No verified news items found in this category right now.'}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredNews.map((article) => (
+            <article
+              key={article.id}
+              className="p-4 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-colors flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+            >
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                    {article.sourceName}
+                  </span>
+                  {(article.publishedAtBs || article.publishedAtAd) && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">
+                        {article.publishedAtBs || article.publishedAtAd}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                <h4 className="font-semibold text-sm text-[#0B1F3A] dark:text-white leading-snug">
+                  {isNe ? article.headlineNp : article.headlineEn}
+                </h4>
+
+                {(article.summaryEn || article.summaryNp) && (
+                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">
+                    {isNe ? article.summaryNp : article.summaryEn}
+                  </p>
+                )}
               </div>
 
-              <h4 className="font-bold text-xs sm:text-sm text-[#edeef0] leading-snug">
-                {currentLang === 'ne' ? article.titleNp : article.titleEn}
-              </h4>
-
-              <p className="text-xs text-[#8b909b] line-clamp-2">
-                {currentLang === 'ne' ? article.snippetNp : article.snippetEn}
-              </p>
-            </div>
-
-            <a
-              href={article.sourceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-1.5 rounded-lg bg-[#1f232b] hover:bg-[#262a31] border border-[#262a31] text-xs font-mono text-[#edeef0] hover:text-[#00e599] flex items-center gap-1.5 transition-colors shrink-0 self-start sm:self-center"
-            >
-              <span>{currentLang === 'ne' ? 'मूल समाचार पढ्नुहोस्' : 'Read Original'}</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </article>
-        ))}
-      </div>
+              <a
+                href={article.sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#0B1220] hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-medium text-[#0B1F3A] dark:text-slate-100 inline-flex items-center gap-1.5 transition-colors shrink-0 whitespace-nowrap"
+              >
+                <span>{isNe ? 'मूल समाचार पढ्नुहोस्' : 'Read Original'}</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </article>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

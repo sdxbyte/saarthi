@@ -391,9 +391,9 @@ export const OSINT4ALL_TOOLS: OsintToolEntry[] = [
   // People & Social Media
   {
     id: 'whatsmyname',
-    name: 'WhatsMyName Web',
-    url: 'https://whatsmyname.app/',
-    domain: 'whatsmyname.app',
+    name: 'WhatsMyName Repository',
+    url: 'https://github.com/WebBreacher/WhatsMyName',
+    domain: 'github.com',
     category: 'people-social',
     categoryLabel: 'People & Social',
     accessTier: 'Free / Open',
@@ -492,8 +492,8 @@ export const OSINT4ALL_TOOLS: OsintToolEntry[] = [
   {
     id: 'invid-weverify',
     name: 'InVID / WeVerify Plugin',
-    url: 'https://www.invid-project.eu/tools-and-services/invid-verification-plugin/',
-    domain: 'invid-project.eu',
+    url: 'https://weverify.eu/verification-plugin/',
+    domain: 'weverify.eu',
     category: 'media-verify',
     categoryLabel: 'Image & Video Verify',
     accessTier: 'Free / Open',
@@ -617,9 +617,9 @@ export const OSINT4ALL_TOOLS: OsintToolEntry[] = [
   },
   {
     id: 'nepal-ocr',
-    name: 'Nepal OCR Company Search',
-    url: 'https://application.ocr.gov.np/faces/CompanySearch.jsp',
-    domain: 'application.ocr.gov.np',
+    name: 'Nepal OCR Portal',
+    url: 'https://ocr.gov.np/',
+    domain: 'ocr.gov.np',
     category: 'corporate-records',
     categoryLabel: 'Corporate & Registries',
     accessTier: 'Free / Open',

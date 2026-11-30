@@ -213,11 +213,12 @@ describe('SAARTHI AccountView, Revoked Device Termination & Rule 16 Market Fallb
     });
 
     await waitFor(() => {
-      expect(screen.getByText('Sign in to unify your devices')).toBeInTheDocument();
+      expect(screen.getByText('Sign in to SAARTHI')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Continue with Google/i })).toBeInTheDocument();
       expect(screen.getByText(/Pending changes \(1\)/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Sign In \/ Create Account/i })[0]);
+    fireEvent.click(screen.getByRole('button', { name: /Open Offline Options/i }));
     expect(onOpenAuthModal).toHaveBeenCalledTimes(1);
   });
 

@@ -54,6 +54,8 @@ import {
 import { isNativeAndroidShell } from '../../utils/apiClient';
 import { triggerHaptic } from '../../utils/appFeedback';
 import { liveSyncEngine } from '../../utils/liveSyncEngine';
+import { useOptionalTheme } from '../../context/ThemeContext';
+import { PullToRefreshContainer } from './PullToRefreshContainer';
 import { Button, Card, EmptyState, SectionHeader } from '../ui';
 
 interface EditorialHomeViewProps {
@@ -117,6 +119,7 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
     togglePlay,
   } = useOptionalRadioAudio();
 
+  const { resolvedTheme } = useOptionalTheme();
   const isNe = currentLang === 'ne';
   const isNativeApk = isNativeAndroidShell();
 
@@ -298,13 +301,16 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
         const articles = Array.isArray(newsRes.value.data)
           ? newsRes.value.data
           : newsRes.value.data?.articles || [];
-        for (const art of articles.slice(0, 4)) {
-          if (art?.title) {
+        for (const art of articles.slice(0, 5)) {
+          const title = isNe
+            ? art?.headlineNp || art?.headlineEn || art?.title
+            : art?.headlineEn || art?.headlineNp || art?.title;
+          if (title) {
             notices.push({
-              title: art.title,
-              source: art.source || art.publisher || 'Verified Feed',
-              url: art.url,
-              date: art.publishedAt || art.date,
+              title,
+              source: art.sourceName || art.source || art.publisher || 'Verified Feed',
+              url: art.sourceUrl || art.url,
+              date: art.publishedAtBs || art.publishedAtAd || art.publishedAt || art.date,
             });
           }
         }
@@ -342,7 +348,7 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
         ipoCountText: 'Official data is currently unavailable.',
       }));
     }
-  }, [isNativeApk]);
+  }, [isNativeApk, isNe]);
 
   useEffect(() => {
     void loadOfficialFeeds();
@@ -966,7 +972,7 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
 
   const featuredRadioStation = radioStations[0] || null;
 
-  return (
+  const content = (
     <div className={`max-w-6xl mx-auto w-full px-3.5 sm:px-8 ${isNativeApk ? 'py-4 sm:py-8 space-y-5' : 'py-6 sm:py-10 space-y-8'} app-screen-transition`}>
       {/* =====================================================================
           NATIVE ANDROID APK: APP-FIRST LAUNCHER HEADER + SWIPE STRIPS + BENTO
@@ -1471,4 +1477,19 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
       </div>
     </div>
   );
+
+  if (isNativeApk) {
+    return (
+      <PullToRefreshContainer
+        onRefresh={handleRefreshAll}
+        currentLang={currentLang}
+        theme={resolvedTheme}
+        lastRefreshedAt={timeState.time12h}
+      >
+        {content}
+      </PullToRefreshContainer>
+    );
+  }
+
+  return content;
 };

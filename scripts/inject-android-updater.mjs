@@ -611,11 +611,10 @@ public class SaarthiUpdaterPlugin extends Plugin {
 `;
 fs.writeFileSync(path.join(androidJavaDir, 'SaarthiUpdaterPlugin.java'), updaterPluginJava, 'utf8');
 
-// 3. Register SaarthiUpdaterPlugin & clean Android hardware Back navigation inside MainActivity.java
+// 3. Register SaarthiUpdaterPlugin cleanly inside MainActivity.java so @capacitor/app backButton & appUrlOpen work natively
 const mainActivityJava = `package com.sdxbyte.saarthi;
 
 import android.os.Bundle;
-import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -623,29 +622,28 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SaarthiUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
-
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                if (getBridge() != null && getBridge().getWebView() != null && getBridge().getWebView().canGoBack()) {
-                    getBridge().getWebView().goBack();
-                } else {
-                    moveTaskToBack(true);
-                }
-            }
-        });
     }
 }
 `;
 fs.writeFileSync(path.join(androidJavaDir, 'MainActivity.java'), mainActivityJava, 'utf8');
 
-// 4. Patch AndroidManifest.xml cleanly for REQUEST_INSTALL_PACKAGES and FileProvider
+// 4. Patch AndroidManifest.xml cleanly for REQUEST_INSTALL_PACKAGES, FileProvider, and com.sdxbyte.saarthi://auth OAuth deep link
 let manifest = fs.readFileSync(manifestPath, 'utf8');
 if (!manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES')) {
   manifest = manifest.replace(
     '</manifest>',
     '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>'
   );
+}
+if (!manifest.includes('android:scheme="com.sdxbyte.saarthi"')) {
+  const oauthIntentFilter = `            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.sdxbyte.saarthi" android:host="auth" />
+            </intent-filter>
+        </activity>`;
+  manifest = manifest.replace('</activity>', oauthIntentFilter);
 }
 if (!manifest.includes('.saarthi.fileprovider')) {
   const providerSnippet = `        <provider
@@ -662,4 +660,4 @@ if (!manifest.includes('.saarthi.fileprovider')) {
 }
 fs.writeFileSync(manifestPath, manifest, 'utf8');
 
-console.log('✅ Injected native SaarthiUpdaterPlugin (with pre-download cache + installer + system bars), FileProvider, and back-stack handling into Capacitor Android project.');
+console.log('✅ Injected native SaarthiUpdaterPlugin, FileProvider, and OAuth deep link intent filter into Capacitor Android project.');

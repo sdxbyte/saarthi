@@ -75,10 +75,6 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
 
   const handleNativeBack = () => {
     triggerHaptic('light');
-    if (typeof window !== 'undefined' && window.history.length > 1) {
-      window.history.back();
-      return;
-    }
     setActiveTab(screenMeta.parentTab || 'home');
   };
 

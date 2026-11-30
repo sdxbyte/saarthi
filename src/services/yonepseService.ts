@@ -41,30 +41,32 @@ export async function fetchLiveYonepseIpos(): Promise<AuthenticIpoRecord[]> {
 
   try {
     const [upcomingRes, oldRes] = await Promise.all([
-      fetch(`${YONEPSE_RAW_BASE}/upcoming_ipo.json`, { cache: 'no-cache' }).catch(() => null),
+      fetch(`${YONEPSE_RAW_BASE}/ipo/upcoming.json`, { cache: 'no-cache' }).catch(() => null),
       fetch(`${YONEPSE_RAW_BASE}/ipo/old.json`, { cache: 'no-cache' }).catch(() => null),
     ]);
 
     const upcomingData: YonepseIpoRaw[] = upcomingRes && upcomingRes.ok ? await upcomingRes.json() : [];
     const oldData: YonepseIpoRaw[] = oldRes && oldRes.ok ? await oldRes.json() : [];
 
-    const combinedRaw = [...upcomingData, ...oldData];
+    const taggedCombined = [
+      ...upcomingData.map((raw) => ({ raw, isUpcoming: true })),
+      ...oldData.map((raw) => ({ raw, isUpcoming: false })),
+    ];
 
     // Deduplicate by company + url
     const seen = new Set<string>();
-    const uniqueRaw: YonepseIpoRaw[] = [];
+    const uniqueRaw: Array<{ raw: YonepseIpoRaw; isUpcoming: boolean }> = [];
 
-    for (const item of combinedRaw) {
-      if (!item.company) continue;
-      const key = `${item.company.trim().toLowerCase()}_${item.url || ''}`;
+    for (const entry of taggedCombined) {
+      if (!entry.raw.company) continue;
+      const key = `${entry.raw.company.trim().toLowerCase()}_${entry.raw.url || ''}`;
       if (!seen.has(key)) {
         seen.add(key);
-        uniqueRaw.push(item);
+        uniqueRaw.push(entry);
       }
     }
 
-    const records: AuthenticIpoRecord[] = uniqueRaw.map((raw, index) => {
-      const isUpcoming = raw.date_range?.toLowerCase().includes('upcoming') || index === 0;
+    const records: AuthenticIpoRecord[] = uniqueRaw.map(({ raw, isUpcoming }, index) => {
       const isReserved = raw.is_reserved_share || false;
       const reservedTag = isReserved && raw.reserved_for ? ` (${raw.reserved_for})` : '';
 
@@ -96,13 +98,13 @@ export async function fetchLiveYonepseIpos(): Promise<AuthenticIpoRecord[]> {
         totalSharesNumber: parseUnitsToNumber(raw.units),
         pricePerShare: 100,
         openDateAd: raw.announcement_date || '2026-06-01',
-        openDateBs: raw.date_range ? raw.date_range.split('-')[0].trim() : '2083 Ashad',
+        openDateBs: raw.date_range ? raw.date_range.split('-')[0].trim() : '2083',
         closeDateAd: raw.announcement_date || '2026-06-10',
-        closeDateBs: raw.date_range ? (raw.date_range.split('-')[1] || raw.date_range).trim() : '2083 Ashad',
+        closeDateBs: raw.date_range ? (raw.date_range.split('-')[1] || raw.date_range).trim() : '2083',
         minUnits: 10,
         maxUnits: 10000,
         issueManagerEn: 'SEBON Licensed Issue Manager',
-        issueManagerNp: 'धितोपत्र बोर्ड इजाजतपत्र प्राप्त निष्कासन प्रबन्धक',
+        issueManagerNp: 'धितोपत्र बोर्ड इजाजत प्राप्त निष्कासन प्रबन्धक',
         ratingGrade: 'CARE-NP / ICRA-NP Approved',
         prospectusUrl: raw.url || 'https://merolagani.com',
         officialNoticeUrl: raw.url || 'https://merolagani.com',
@@ -128,9 +130,23 @@ export async function fetchLiveYonepseIpos(): Promise<AuthenticIpoRecord[]> {
 
 export async function fetchLiveYonepseDisclosures(): Promise<YonepseDisclosure[]> {
   try {
-    const res = await fetch(`${YONEPSE_RAW_BASE}/corporate_disclosures_cleaned.json`, { cache: 'no-cache' });
+    const res = await fetch(`${YONEPSE_RAW_BASE}/notify/disclosures.json`, { cache: 'no-cache' });
     if (res.ok) {
-      return await res.json();
+      const rawList = await res.json();
+      if (!Array.isArray(rawList)) return [];
+      return rawList.slice(0, 80).map((item: any) => ({
+        type: String(item?.type || 'Corporate Disclosure'),
+        symbol: String(item?.symbol || 'NEPSE'),
+        title: String(item?.title || ''),
+        body: String(item?.body || ''),
+        date: String(item?.publishedAt || item?.date || ''),
+        source: String(item?.source || 'NEPSE'),
+        attachment_urls: Array.isArray(item?.documents)
+          ? item.documents.map((doc: any) => doc?.fileUrl).filter(Boolean)
+          : Array.isArray(item?.attachment_urls)
+          ? item.attachment_urls
+          : [],
+      }));
     }
     return [];
   } catch (err) {
@@ -141,10 +157,22 @@ export async function fetchLiveYonepseDisclosures(): Promise<YonepseDisclosure[]
 
 export async function fetchLiveYonepseNotices(): Promise<YonepseNotice[]> {
   try {
-    const res = await fetch(`${YONEPSE_RAW_BASE}/notices.json`, { cache: 'no-cache' });
+    const res = await fetch(`${YONEPSE_RAW_BASE}/notify/notices.json`, { cache: 'no-cache' });
     if (res.ok) {
       const data = await res.json();
-      return data.general || [];
+      const general = Array.isArray(data?.general) ? data.general : [];
+      return general.map((item: any) => ({
+        id: Number(item?.id || 0),
+        title: String(item?.title || ''),
+        file_url:
+          item?.file_url ||
+          (item?.filePath
+            ? `https://www.nepalstock.com.np/api/nots/security/fetchFiles?fileLocation=${encodeURIComponent(
+                String(item.filePath)
+              )}`
+            : undefined),
+        date: item?.expiresAt || item?.date || undefined,
+      }));
     }
     return [];
   } catch (err) {

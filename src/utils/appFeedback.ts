@@ -1,15 +1,34 @@
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { isNativeAndroidShell } from './apiClient';
 import { liveSyncEngine } from './liveSyncEngine';
 
 export type HapticStyle = 'light' | 'medium' | 'success';
 
 /**
- * Triggers subtle tactile feedback on supported mobile devices and Android WebViews
- * without ever throwing or blocking UI interaction.
+ * Triggers native tactile feedback via @capacitor/haptics on Android APK
+ * with clean navigator.vibrate fallback on mobile web browsers.
  */
 export function triggerHaptic(style: HapticStyle = 'light'): void {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return;
+  if (typeof window === 'undefined') return;
+
+  if (isNativeAndroidShell()) {
+    try {
+      if (style === 'success') {
+        void Haptics.notification({ type: NotificationType.Success }).catch(() => {});
+      } else if (style === 'medium') {
+        void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
+      } else {
+        void Haptics.impact({ style: ImpactStyle.Light }).catch(() => {});
+      }
+      return;
+    } catch {
+      // Fall through to navigator.vibrate
+    }
+  }
+
   try {
-    if (typeof navigator.vibrate === 'function') {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
       if (style === 'success') {
         navigator.vibrate([10, 24, 14]);
       } else if (style === 'medium') {
@@ -28,14 +47,24 @@ export function triggerHaptic(style: HapticStyle = 'light'): void {
  * with SAARTHI's active theme when running inside the Capacitor APK shell.
  */
 export async function syncAndroidSystemBars(isDark: boolean): Promise<void> {
-  if (!liveSyncEngine.isNativeUpdaterAvailable()) return;
+  if (!isNativeAndroidShell()) return;
+
   try {
-    const plugin = liveSyncEngine.getNativeUpdaterPlugin();
-    if (typeof plugin.setSystemBarsTheme === 'function') {
-      await plugin.setSystemBarsTheme({ dark: isDark });
-    }
+    await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
+    await StatusBar.setBackgroundColor({ color: isDark ? '#0B1628' : '#FFFFFF' });
   } catch {
-    // Non-fatal if older native plugin build is installed
+    // Non-fatal if StatusBar plugin unavailable
+  }
+
+  if (liveSyncEngine.isNativeUpdaterAvailable()) {
+    try {
+      const plugin = liveSyncEngine.getNativeUpdaterPlugin();
+      if (typeof plugin.setSystemBarsTheme === 'function') {
+        await plugin.setSystemBarsTheme({ dark: isDark });
+      }
+    } catch {
+      // Non-fatal if older native plugin build is installed
+    }
   }
 }
 

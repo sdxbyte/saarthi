@@ -16,12 +16,12 @@ export const MOCK_GOV_SERVICES: GovService[] = [
       'Marriage certificate (if surname changed)',
     ],
     steps: [
-      'Fill online pre-enrollment form at emrp.nepalpassport.gov.np',
+      'Fill online pre-enrollment form at nepalpassport.gov.np',
       'Book appointment date and district DAO or Passport Dept',
       'Visit center for biometric photo and fingerprinting with fee receipt',
       'Track status online and collect printed e-passport',
     ],
-    portalUrl: 'https://emrp.nepalpassport.gov.np',
+    portalUrl: 'https://nepalpassport.gov.np',
     category: 'Identity',
   },
   {
@@ -62,12 +62,12 @@ export const MOCK_GOV_SERVICES: GovService[] = [
       'Online application receipt & payment voucher',
     ],
     steps: [
-      'Fill online application at embossedplate.dotm.gov.np',
+      'Check application directives and forms at dotm.gov.np',
       'Submit vehicle chassis/engine numbers and make payment',
       'Book fitment appointment at nearest Transport Office',
       'Have the RFID high-security plate riveted onto vehicle',
     ],
-    portalUrl: 'https://embossedplate.dotm.gov.np',
+    portalUrl: 'https://www.dotm.gov.np',
     category: 'Transport',
   },
   {
@@ -108,10 +108,10 @@ export const MOCK_GOV_SERVICES: GovService[] = [
     ],
     steps: [
       'Check calculated tax rate using SAARTHI Bluebook Tax Calculator',
-      'Pay via Nagarik App or provincial TMIS portal (e.g. tmis.bagamati.gov.np)',
+      'Pay via Nagarik App or digital wallet tax payment flow',
       'Visit Transport Management Office (Yatayat) for physical stamp or digital token receipt',
     ],
-    portalUrl: 'https://tmis.bagamati.gov.np',
+    portalUrl: 'https://nagarikapp.gov.np',
     category: 'Transport',
   },
   {
@@ -150,12 +150,12 @@ export const MOCK_GOV_SERVICES: GovService[] = [
       'Migration Certificate (if permanent address differs)',
     ],
     steps: [
-      'Pre-register online at nid.donidcr.gov.np',
+      'Pre-register online at donidcr.gov.np',
       'Visit District Administration Office (DAO) or designated Ward enrollment station',
       'Provide biometrics (iris scan, 10 fingerprints, signature, live photo)',
       'Receive 10-digit National Identity Number (NIN) via SMS',
     ],
-    portalUrl: 'https://nid.donidcr.gov.np',
+    portalUrl: 'https://donidcr.gov.np',
     category: 'Identity',
   },
   {

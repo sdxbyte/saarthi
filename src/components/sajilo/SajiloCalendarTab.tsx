@@ -12,7 +12,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { useGlobalTime } from '../../context/GlobalTimeContext';
-import { convertBsToAd, convertAdToBs } from '../../utils/bsAdConverter';
+import { convertBsToAd, convertAdToBs, getBsDateFromAdDate } from '../../utils/bsAdConverter';
 import { NEPAL_CITIES_PANCHANG, getMicroPanchangForCity } from '../../data/sajiloPanchangData';
 
 interface SajiloCalendarTabProps {
@@ -29,17 +29,19 @@ export const SajiloCalendarTab: React.FC<SajiloCalendarTabProps> = ({
   onNavigateToKundali,
 }) => {
   const { timeState } = useGlobalTime();
+  const initialNow = React.useMemo(() => new Date(), []);
+  const initialBs = React.useMemo(() => getBsDateFromAdDate(initialNow), [initialNow]);
 
   // Selected City for Panchang
   const [selectedCityId, setSelectedCityId] = useState<string>('ktm');
-  const microPanchang = getMicroPanchangForCity(selectedCityId, 5);
+  const microPanchang = getMicroPanchangForCity(selectedCityId, initialBs.monthIndex + 1);
 
   // Converter State
   const [convMode, setConvMode] = useState<'bsToAd' | 'adToBs'>('bsToAd');
-  const [bsYear, setBsYear] = useState<number>(2083);
-  const [bsMonth, setBsMonth] = useState<number>(5); // Bhadra
-  const [bsDay, setBsDay] = useState<number>(1);
-  const [adDateInput, setAdDateInput] = useState<string>('2026-08-17');
+  const [bsYear, setBsYear] = useState<number>(initialBs.year);
+  const [bsMonth, setBsMonth] = useState<number>(initialBs.monthIndex + 1);
+  const [bsDay, setBsDay] = useState<number>(initialBs.day);
+  const [adDateInput, setAdDateInput] = useState<string>(initialNow.toISOString().slice(0, 10));
 
   const formatDigits = (val: string | number): string => {
     if (!devanagariNumerals) return String(val);

@@ -356,7 +356,7 @@ export const DotmDrivingLicenseHubView: React.FC<DotmDrivingLicenseHubViewProps>
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
           <a
-            href="https://embossedplate.dotm.gov.np"
+            href="https://www.dotm.gov.np/"
             target="_blank"
             rel="noopener noreferrer"
             className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold text-xs flex items-center gap-1.5 transition-all"

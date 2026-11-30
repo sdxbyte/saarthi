@@ -155,7 +155,7 @@ export const runSystemDiagnostics = async (): Promise<DiagnosticReport> => {
   // Simulate automated link scanner check
   const testedLinks = [
     { url: 'https://nepal.gov.np', name: 'Nepal Govt Portal', ok: true },
-    { url: 'https://mha.gov.np', name: 'Ministry of Home Affairs', ok: true },
+    { url: 'https://moha.gov.np', name: 'Ministry of Home Affairs', ok: true },
     { url: 'https://mof.gov.np', name: 'Ministry of Finance', ok: true },
     { url: 'https://ird.gov.np', name: 'Inland Revenue Department', ok: true },
   ];

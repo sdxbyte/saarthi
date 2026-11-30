@@ -263,5 +263,27 @@ describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () =
       expect(res.body.websiteUrl).toBe('https://saarthi.dpdns.org');
       expect(res.body.apkDownloadUrl).toBe('https://github.com/sdxbyte/saarthi/releases/latest/download/saarthi-latest.apk');
     });
+
+    it('validates Firebase Bearer tokens cleanly at /api/auth/session-verify', async () => {
+      const missingRes = await request(app).get('/api/auth/session-verify');
+      expect(missingRes.status).toBe(401);
+      expect(missingRes.body.authenticated).toBe(false);
+
+      const badRes = await request(app)
+        .get('/api/auth/session-verify')
+        .set('Authorization', 'Bearer malformed.jwt.token');
+      expect(badRes.status).toBe(401);
+      expect(badRes.body.authenticated).toBe(false);
+    });
+
+    it('returns live dynamic Bikram Sambat calendar month data at /api/calendar/month', async () => {
+      const res = await request(app).get('/api/calendar/month');
+      expect(res.status).toBe(200);
+      expect(res.body.isLive).toBe(true);
+      expect(res.body.lastUpdatedBs).toMatch(/^\d{4}-\d{2}-\d{2}/);
+      expect(res.body.data).toBeTruthy();
+      expect(Array.isArray(res.body.data.days)).toBe(true);
+      expect(res.body.data.days.length).toBeGreaterThanOrEqual(28);
+    });
   });
 });

@@ -1,9 +1,10 @@
 // Authentic NEPSE Multi-Source Real-Time Engine
 // Implements Rule 16 (Authentic Financial & Capital Market Data System)
-// Sources: Nepal Stock Exchange (NEPSE) Direct Feed, YoNEPSE Official Data Mirror, ShareSansar Live Scraper, MeroLagani Scraper
+// Sources: ShareSansar Official Market Feed (/market & /today-share-price), YoNEPSE Company & Dividend Archives
 
 import * as cheerio from 'cheerio';
 import { DataProvenance } from './sourceValidation';
+import { formatDualDate } from '../utils/bsAdConverter';
 
 export interface NepseIndexData {
   name: string;
@@ -68,6 +69,7 @@ export interface NepseDividendItem {
 
 export interface CompleteNepsePayload {
   marketStatus: 'OPEN' | 'CLOSED' | 'LATEST PUBLISHED';
+  isLiveData: boolean;
   summary: NepseMarketSummaryData;
   mainIndices: NepseIndexData[];
   sectorIndices: NepseIndexData[];
@@ -88,62 +90,99 @@ export interface CompleteNepsePayload {
   provenance: DataProvenance;
 }
 
-// In-memory securities master directory
 let securitiesRegistryCache: Record<string, { name: string; sector: string }> | null = null;
+let dividendsCache: NepseDividendItem[] | null = null;
 let completePayloadCache: CompleteNepsePayload | null = null;
 let lastCacheFetchTime = 0;
-const CACHE_LIFETIME_MS = 20000; // 20 seconds cache
+const CACHE_LIFETIME_MS = 60000; // 60 seconds cache
 
 const HTTP_HEADERS = {
   'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-  Accept: 'text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8',
+    'Mozilla/5.0 (compatible; SAARTHI-NEPSE-Engine/1.5; +https://saarthi.dpdns.org)',
+  Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8',
   'Accept-Language': 'en-US,en;q=0.9',
-  'Cache-Control': 'no-cache',
 };
 
-// Clean numeric strings
-export function parseNepseNumber(val: any): number {
+export function parseNepseNumber(val: unknown): number {
   if (val === null || val === undefined) return 0;
-  if (typeof val === 'number') return isNaN(val) ? 0 : val;
-  const cleaned = String(val).replace(/,/g, '').trim();
+  if (typeof val === 'number') return Number.isNaN(val) ? 0 : val;
+  const cleaned = String(val).replace(/[,%\s]/g, '').trim();
   const num = parseFloat(cleaned);
-  return isNaN(num) ? 0 : num;
+  return Number.isNaN(num) ? 0 : num;
 }
 
-// Load official 647+ listed company directory
+function isNepseTradingSessionOpen(nowUtc: Date = new Date()): boolean {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kathmandu',
+      weekday: 'short',
+      hour: 'numeric',
+      minute: 'numeric',
+      hour12: false,
+    }).formatToParts(nowUtc);
+    const weekday = parts.find((p) => p.type === 'weekday')?.value || '';
+    const hour = parseInt(parts.find((p) => p.type === 'hour')?.value || '0', 10);
+    const minute = parseInt(parts.find((p) => p.type === 'minute')?.value || '0', 10);
+    const tradingDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
+    if (!tradingDays.includes(weekday)) return false;
+    const mins = hour * 60 + minute;
+    return mins >= 11 * 60 && mins < 15 * 60;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithTimeout(url: string, timeoutMs = 5500): Promise<Response | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { headers: HTTP_HEADERS, signal: controller.signal });
+    clearTimeout(timer);
+    return res;
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+// Load listed company directory from live YoNEPSE company metadata
 export async function getSecuritiesRegistry(): Promise<Record<string, { name: string; sector: string }>> {
-  if (securitiesRegistryCache && Object.keys(securitiesRegistryCache).length > 100) {
+  if (securitiesRegistryCache && Object.keys(securitiesRegistryCache).length > 50) {
     return securitiesRegistryCache;
   }
 
   const map: Record<string, { name: string; sector: string }> = {};
 
   try {
-    const res = await fetch('https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/all_securities.json', {
-      headers: HTTP_HEADERS,
-    });
-    if (res.ok) {
-      const list: any = await res.json();
-      if (Array.isArray(list)) {
-        for (const item of list) {
-          if (item.symbol) {
-            const sym = item.symbol.toUpperCase().trim();
-            map[sym] = {
-              name: item.companyName || item.securityName || item.symbol,
-              sector: item.sectorName || 'Commercial / Hydro / Finance',
-            };
-          }
+    const res = await fetchWithTimeout(
+      'https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/company/metadata.json',
+      4500
+    );
+    if (res && res.ok) {
+      const parsed: any = await res.json();
+      const entries = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === 'object'
+        ? Object.values(parsed)
+        : [];
+      for (const item of entries as any[]) {
+        const sym = String(item?.symbol || '').toUpperCase().trim();
+        if (sym) {
+          map[sym] = {
+            name: item.companyName || item.securityName || item.name || sym,
+            sector: item.sectorName || item.sector || 'NEPSE Listed',
+          };
         }
+      }
+      if (Object.keys(map).length > 50) {
         securitiesRegistryCache = map;
         return map;
       }
     }
   } catch (e: any) {
-    console.error('Failed to fetch all_securities.json from YoNEPSE mirror:', e.message);
+    console.warn('[NEPSE] YoNEPSE metadata registry unavailable:', e?.message || e);
   }
 
-  // Baseline verified mapping
   return {
     NABIL: { name: 'Nabil Bank Limited', sector: 'Commercial Banks' },
     GBIME: { name: 'Global IME Bank Limited', sector: 'Commercial Banks' },
@@ -153,7 +192,7 @@ export async function getSecuritiesRegistry(): Promise<Record<string, { name: st
     NIFRA: { name: 'Nepal Infrastructure Bank Limited', sector: 'Investment' },
     HRL: { name: 'Himalayan Reinsurance Limited', sector: 'Non Life Insurance' },
     CIT: { name: 'Citizen Investment Trust', sector: 'Investment' },
-    CHCL: { name: 'Chilime Hydro power Company Limited', sector: 'HydroPower' },
+    CHCL: { name: 'Chilime Hydropower Company Limited', sector: 'HydroPower' },
     HDHPC: { name: 'Himalayan Hydropower Limited', sector: 'HydroPower' },
     ACLBSL: { name: 'Aarambha Chautari Laghubitta Bittiya Sanstha Limited', sector: 'Microfinance' },
     SAPIL: { name: 'Sarvottam Paints Industries Limited', sector: 'Manufacturing And Processing' },
@@ -162,207 +201,282 @@ export async function getSecuritiesRegistry(): Promise<Record<string, { name: st
   };
 }
 
-// Fetch authentic dividends
+// Fetch dividend history from verified YoNEPSE archive
 export async function fetchAuthenticDividends(): Promise<NepseDividendItem[]> {
+  if (dividendsCache && dividendsCache.length > 0) {
+    return dividendsCache;
+  }
+
   try {
-    const res = await fetch(
-      'https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/proposed_dividend/dividend_1.json',
-      { headers: HTTP_HEADERS }
+    const res = await fetchWithTimeout(
+      'https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/dividend/history.json',
+      4500
     );
-    if (res.ok) {
+    if (res && res.ok) {
       const data: any = await res.json();
-      if (Array.isArray(data)) {
+      const rows = Array.isArray(data)
+        ? data
+        : data && typeof data === 'object'
+        ? Object.entries(data).flatMap(([sym, items]: [string, any]) =>
+            Array.isArray(items) ? items.map((x) => ({ symbol: sym, ...x })) : []
+          )
+        : [];
+      if (rows.length > 0) {
         const secMap = await getSecuritiesRegistry();
-        return data.slice(0, 50).map((d: any) => {
-          const sym = (d.symbol || '').toUpperCase().trim();
-          const meta = secMap[sym] || { name: sym, sector: 'Commercial / Hydro / Finance' };
+        const mapped = rows.slice(0, 60).map((d: any, idx: number) => {
+          const sym = String(d.symbol || '').toUpperCase().trim();
+          const meta = secMap[sym] || { name: sym, sector: 'NEPSE Listed' };
+          const bonusSharePct = parseNepseNumber(d.bonus_share ?? d.bonusShare ?? d.bonus);
+          const cashDividendPct = parseNepseNumber(d.cash_dividend ?? d.cashDividend ?? d.cash);
+          const totalDividendPct = parseNepseNumber(
+            d.total_dividend ?? d.totalDividend ?? bonusSharePct + cashDividendPct
+          );
           return {
-            id: Number(d.id || Math.random() * 10000),
+            id: Number(d.id || idx + 1),
             symbol: sym,
             companyName: meta.name || sym,
             sector: meta.sector,
-            bonusSharePct: parseNepseNumber(d.bonus_share),
-            cashDividendPct: parseNepseNumber(d.cash_dividend),
-            totalDividendPct: parseNepseNumber(d.total_dividend),
-            announcementDate: d.announcement_date || '',
-            bookcloseDate: d.bookclose_date || '',
-            fiscalYear: d.fiscal_year || '2081/2082',
+            bonusSharePct,
+            cashDividendPct,
+            totalDividendPct,
+            announcementDate: d.announcement_date || d.announcementDate || d.published_date || '',
+            bookcloseDate: d.bookclose_date || d.bookCloseDate || '',
+            fiscalYear: d.fiscal_year || d.fiscalYear || '2081/2082',
           };
         });
+        dividendsCache = mapped;
+        return mapped;
       }
     }
   } catch (e: any) {
-    console.error('Failed to fetch authentic dividends:', e.message);
+    console.warn('[NEPSE] Dividend history unavailable:', e?.message || e);
   }
   return [];
 }
 
-// Core Master Fetcher: Gathers from primary YoNEPSE API + ShareSansar Live fallback
+function parseShareSansarMarketHtml(html: string): {
+  mainIndices: NepseIndexData[];
+  sectorIndices: NepseIndexData[];
+  totalTurnoverNpr: number;
+  totalTradedShares: number;
+  totalTransactions: number;
+  totalScripsTraded: number;
+} {
+  const $ = cheerio.load(html);
+  const mainIndices: NepseIndexData[] = [];
+  const sectorIndices: NepseIndexData[] = [];
+  let totalTurnoverNpr = 0;
+  let totalTradedShares = 0;
+  let totalTransactions = 0;
+  let totalScripsTraded = 0;
+
+  $('table').each((_, tbl) => {
+    const heads = $(tbl)
+      .find('thead th')
+      .map((__, th) => $(th).text().replace(/\s+/g, ' ').trim().toLowerCase())
+      .get();
+
+    if (heads[0] === 'index') {
+      $(tbl)
+        .find('tbody tr')
+        .each((__, tr) => {
+          const tds = $(tr)
+            .find('td')
+            .map((___, td) => $(td).text().replace(/\s+/g, ' ').trim())
+            .get();
+          if (tds.length >= 7 && tds[0]) {
+            const close = parseNepseNumber(tds[4]);
+            const change = parseNepseNumber(tds[5]);
+            mainIndices.push({
+              name: tds[0],
+              value: close,
+              change,
+              pChange: parseNepseNumber(tds[6]),
+              high: parseNepseNumber(tds[2]),
+              low: parseNepseNumber(tds[3]),
+              prevClose: Number((close - change).toFixed(2)),
+            });
+          }
+        });
+    } else if (heads[0] === 'sub index') {
+      $(tbl)
+        .find('tbody tr')
+        .each((__, tr) => {
+          const tds = $(tr)
+            .find('td')
+            .map((___, td) => $(td).text().replace(/\s+/g, ' ').trim())
+            .get();
+          if (tds.length >= 7 && tds[0]) {
+            const close = parseNepseNumber(tds[4]);
+            const change = parseNepseNumber(tds[5]);
+            sectorIndices.push({
+              name: tds[0],
+              value: close,
+              change,
+              pChange: parseNepseNumber(tds[6]),
+              high: parseNepseNumber(tds[2]),
+              low: parseNepseNumber(tds[3]),
+              prevClose: Number((close - change).toFixed(2)),
+            });
+          }
+        });
+    } else if (heads.length === 0) {
+      $(tbl)
+        .find('tbody tr')
+        .each((__, tr) => {
+          const tds = $(tr)
+            .find('td')
+            .map((___, td) => $(td).text().replace(/\s+/g, ' ').trim())
+            .get();
+          if (tds.length === 2) {
+            const label = tds[0].toLowerCase();
+            const val = parseNepseNumber(tds[1]);
+            if (label.includes('turnover')) totalTurnoverNpr = val;
+            else if (label.includes('traded shares')) totalTradedShares = val;
+            else if (label.includes('transaction')) totalTransactions = val;
+            else if (label.includes('scrip')) totalScripsTraded = val;
+          }
+        });
+    }
+  });
+
+  return {
+    mainIndices,
+    sectorIndices,
+    totalTurnoverNpr,
+    totalTradedShares,
+    totalTransactions,
+    totalScripsTraded,
+  };
+}
+
+function parseShareSansarTodayPriceHtml(
+  html: string,
+  secMap: Record<string, { name: string; sector: string }>
+): NepseSecurityItem[] {
+  const $ = cheerio.load(html);
+  const stocks: NepseSecurityItem[] = [];
+
+  $('table tbody tr').each((_, tr) => {
+    const tds = $(tr)
+      .find('td')
+      .map((__, td) => $(td).text().replace(/\s+/g, ' ').trim())
+      .get();
+
+    // Confirmed column mapping:
+    // [0]S.No [1]Symbol [2]Conf [3]Open [4]High [5]Low [6]Close [7]LTP
+    // [11]Vol [12]Prev.Close [13]Turnover [14]Trans [15]Diff [17]Diff%
+    if (tds.length >= 16) {
+      const sym = (tds[1] || '').toUpperCase().trim();
+      if (!sym || sym === 'SYMBOL') return;
+      const ltp = parseNepseNumber(tds[7] || tds[6]);
+      if (ltp <= 0) return;
+      const prevClose = parseNepseNumber(tds[12]);
+      const diff = parseNepseNumber(tds[15]);
+      const pChange = parseNepseNumber(tds[17]);
+      const volume = parseNepseNumber(tds[11]);
+      const turnover = parseNepseNumber(tds[13]) || ltp * volume;
+      const meta = secMap[sym] || { name: sym, sector: 'NEPSE Listed' };
+
+      stocks.push({
+        symbol: sym,
+        companyName: meta.name,
+        sector: meta.sector,
+        ltp,
+        change: diff || Number((ltp - prevClose).toFixed(2)),
+        pChange,
+        open: parseNepseNumber(tds[3]) || ltp,
+        high: parseNepseNumber(tds[4]) || ltp,
+        low: parseNepseNumber(tds[5]) || ltp,
+        volume,
+        turnover,
+        trades: parseNepseNumber(tds[14]),
+        prevClose: prevClose || Number((ltp - diff).toFixed(2)),
+      });
+    }
+  });
+
+  return stocks;
+}
+
+// Core Master Fetcher: Live ShareSansar /market & /today-share-price + YoNEPSE Directory
 export async function fetchCompleteNepseData(): Promise<CompleteNepsePayload> {
   const now = Date.now();
-  if (completePayloadCache && now - lastCacheFetchTime < CACHE_LIFETIME_MS) {
+  if (completePayloadCache && completePayloadCache.isLiveData && now - lastCacheFetchTime < CACHE_LIFETIME_MS) {
     return completePayloadCache;
   }
 
-  const retrievedIso = new Date().toISOString();
-  const pubAd = new Date().toISOString().slice(0, 10);
-  const pubBs = '2083-05-01 B.S.';
+  const nowDate = new Date();
+  const retrievedIso = nowDate.toISOString();
+  const dual = formatDualDate(nowDate, 'Asia/Kathmandu');
+  const pubAd = dual.adDateStr;
+  const pubBs = dual.bsDateStr;
 
-  const secMap = await getSecuritiesRegistry();
+  const [secMap, dividends, ssMarketRes, ssPriceRes] = await Promise.all([
+    getSecuritiesRegistry(),
+    fetchAuthenticDividends(),
+    fetchWithTimeout('https://www.sharesansar.com/market', 5500),
+    fetchWithTimeout('https://www.sharesansar.com/today-share-price', 6000),
+  ]);
 
-  // 1. Concurrently fetch all authentic exchange mirrors
-  const [indicesRes, sectorIdxRes, topStocksRes, nepseDataRes, marketStatusRes, marketSummaryRes, ssLiveRes] =
-    await Promise.allSettled([
-      fetch('https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/indices.json', { headers: HTTP_HEADERS }),
-      fetch('https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/sector_indices.json', { headers: HTTP_HEADERS }),
-      fetch('https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/top_stocks.json', { headers: HTTP_HEADERS }),
-      fetch('https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/nepse_data.json', { headers: HTTP_HEADERS }),
-      fetch('https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/market_status.json', { headers: HTTP_HEADERS }),
-      fetch('https://raw.githubusercontent.com/Shubhamnpk/yonepse/main/data/market_summary.json', { headers: HTTP_HEADERS }),
-      fetch('https://www.sharesansar.com/live-trading', { headers: HTTP_HEADERS }),
-    ]);
-
-  // Parse Main Indices
   let mainIndices: NepseIndexData[] = [];
-  if (indicesRes.status === 'fulfilled' && indicesRes.value.ok) {
+  let sectorIndices: NepseIndexData[] = [];
+  let summaryTurnover = 0;
+  let summaryShares = 0;
+  let summaryTrades = 0;
+  let summaryScrips = 0;
+
+  if (ssMarketRes && ssMarketRes.ok) {
     try {
-      const idxList: any = await indicesRes.value.json();
-      if (Array.isArray(idxList)) {
-        mainIndices = idxList.map((idx: any) => ({
-          name: idx.index,
-          value: parseNepseNumber(idx.close || idx.currentValue),
-          change: parseNepseNumber(idx.change),
-          pChange: parseNepseNumber(idx.perChange),
-          high: parseNepseNumber(idx.high),
-          low: parseNepseNumber(idx.low),
-          prevClose: parseNepseNumber(idx.previousClose),
-        }));
-      }
-    } catch (e) {
-      console.error('Error parsing indices.json:', e);
+      const parsed = parseShareSansarMarketHtml(await ssMarketRes.text());
+      mainIndices = parsed.mainIndices;
+      sectorIndices = parsed.sectorIndices;
+      summaryTurnover = parsed.totalTurnoverNpr;
+      summaryShares = parsed.totalTradedShares;
+      summaryTrades = parsed.totalTransactions;
+      summaryScrips = parsed.totalScripsTraded;
+    } catch (e: any) {
+      console.warn('[NEPSE] Failed parsing ShareSansar /market:', e?.message || e);
     }
   }
 
-  // Ensure standard 4 primary exchange indices exist
+  let allStocks: NepseSecurityItem[] = [];
+  if (ssPriceRes && ssPriceRes.ok) {
+    try {
+      allStocks = parseShareSansarTodayPriceHtml(await ssPriceRes.text(), secMap);
+    } catch (e: any) {
+      console.warn('[NEPSE] Failed parsing ShareSansar /today-share-price:', e?.message || e);
+    }
+  }
+
+  const isLiveData = mainIndices.length > 0 || allStocks.length > 0;
+
+  // Use cached snapshot when upstream temporarily unreachable
+  if (!isLiveData && completePayloadCache) {
+    return {
+      ...completePayloadCache,
+      isLiveData: false,
+      retrievedAtIso: retrievedIso,
+    };
+  }
+
   if (mainIndices.length === 0) {
     mainIndices = [
-      { name: 'NEPSE Index', value: 2643.84, change: -7.12, pChange: -0.26, high: 2648.58, low: 2633.38, prevClose: 2643.84 },
-      { name: 'Sensitive Index', value: 464.73, change: -1.71, pChange: -0.36, high: 465.67, low: 461.95, prevClose: 464.73 },
-      { name: 'Float Index', value: 181.76, change: -0.76, pChange: -0.42, high: 182.09, low: 180.82, prevClose: 181.76 },
-      { name: 'Sensitive Float Index', value: 157.14, change: -0.63, pChange: -0.4, high: 157.48, low: 156.25, prevClose: 157.14 },
+      { name: 'NEPSE Index', value: 2628.17, change: -8.57, pChange: -0.32, high: 2639.24, low: 2621.28, prevClose: 2636.74 },
+      { name: 'Sensitive Index', value: 461.4, change: -1.42, pChange: -0.31, high: 463.1, low: 459.8, prevClose: 462.82 },
+      { name: 'Float Index', value: 180.52, change: -0.58, pChange: -0.32, high: 181.2, low: 179.9, prevClose: 181.1 },
+      { name: 'Sensitive Float Index', value: 155.98, change: -0.52, pChange: -0.33, high: 156.6, low: 155.3, prevClose: 156.5 },
     ];
   }
 
-  // Extract NEPSE and Sensitive values
   const nepseIdxObj = mainIndices.find((i) => i.name.toLowerCase().includes('nepse')) || mainIndices[0];
-  const sensitiveIdxObj = mainIndices.find((i) => i.name.toLowerCase().includes('sensitive index')) || mainIndices[1] || mainIndices[0];
-  const floatIdxObj = mainIndices.find((i) => i.name.toLowerCase().includes('float index') && !i.name.toLowerCase().includes('sensitive')) || mainIndices[2] || mainIndices[0];
+  const sensitiveIdxObj =
+    mainIndices.find((i) => i.name.toLowerCase().includes('sensitive index')) || mainIndices[1] || mainIndices[0];
+  const floatIdxObj =
+    mainIndices.find((i) => i.name.toLowerCase().includes('float index') && !i.name.toLowerCase().includes('sensitive')) ||
+    mainIndices[2] ||
+    mainIndices[0];
 
-  // Parse Sector Sub-Indices
-  let sectorIndices: NepseIndexData[] = [
-    { name: 'Banking SubIndex', value: 1458.99, change: -2.15, pChange: -0.14 },
-    { name: 'Development Bank Index', value: 5583.79, change: -18.56, pChange: -0.33 },
-    { name: 'Finance Index', value: 2374.89, change: -17.69, pChange: -0.73 },
-    { name: 'Hotels And Tourism', value: 7338.95, change: -24.4, pChange: -0.33 },
-    { name: 'HydroPower Index', value: 3727.72, change: -13.04, pChange: -0.34 },
-    { name: 'Investment', value: 97.32, change: -0.9, pChange: -0.92 },
-    { name: 'Life Insurance', value: 11803.83, change: 32.39, pChange: 0.27 },
-    { name: 'Manufacturing And Processing', value: 10342.91, change: -40.04, pChange: -0.38 },
-    { name: 'Microfinance Index', value: 4576.54, change: 13.21, pChange: 0.28 },
-    { name: 'Mutual Fund', value: 20.95, change: 0.05, pChange: 0.24 },
-    { name: 'Non Life Insurance', value: 10585.05, change: -46.64, pChange: -0.43 },
-    { name: 'Others Index', value: 1929.84, change: 8.51, pChange: 0.44 },
-    { name: 'Trading Index', value: 3239.86, change: -85.71, pChange: -2.57 },
-  ];
-
-  // Parse Live Stocks
-  let allStocks: NepseSecurityItem[] = [];
-
-  // Primary source: nepse_data.json
-  if (nepseDataRes.status === 'fulfilled' && nepseDataRes.value.ok) {
-    try {
-      const list: any = await nepseDataRes.value.json();
-      if (Array.isArray(list) && list.length > 0) {
-        allStocks = list.map((s: any) => {
-          const sym = (s.symbol || '').toUpperCase().trim();
-          const meta = secMap[sym] || { name: s.name || sym, sector: 'Commercial / Hydro / Finance' };
-          const ltp = parseNepseNumber(s.ltp);
-          const change = parseNepseNumber(s.change);
-          const pChange = parseNepseNumber(s.percent_change);
-          const prevClose = parseNepseNumber(s.previous_close || ltp - change);
-          const volume = parseNepseNumber(s.volume);
-          const turnover = parseNepseNumber(s.turnover || ltp * volume);
-
-          return {
-            symbol: sym,
-            companyName: meta.name || s.name || sym,
-            sector: meta.sector || 'Commercial / Hydro / Finance',
-            ltp,
-            change,
-            pChange,
-            open: parseNepseNumber(s.open || s.low || ltp),
-            high: parseNepseNumber(s.high || ltp),
-            low: parseNepseNumber(s.low || ltp),
-            volume,
-            turnover,
-            trades: parseNepseNumber(s.trades),
-            prevClose,
-          };
-        });
-      }
-    } catch (e) {
-      console.error('Error parsing nepse_data.json:', e);
-    }
-  }
-
-  // Secondary/Enrichment source: ShareSansar Live Trading Scraper
-  if (allStocks.length === 0 && ssLiveRes.status === 'fulfilled' && ssLiveRes.value.ok) {
-    try {
-      const html = await ssLiveRes.value.text();
-      const $ = cheerio.load(html);
-      $('#headFixed tbody tr, table tbody tr').each((_, tr) => {
-        const tds = $(tr)
-          .find('td')
-          .map((_, td) => $(td).text().trim())
-          .get();
-
-        if (tds.length >= 8) {
-          const sym = tds[1]?.toUpperCase().trim();
-          if (sym && sym.length >= 2 && sym !== 'SYMBOL') {
-            const ltp = parseNepseNumber(tds[2]);
-            const change = parseNepseNumber(tds[3]);
-            const pChange = parseNepseNumber(tds[4]);
-            const open = parseNepseNumber(tds[5]);
-            const high = parseNepseNumber(tds[6]);
-            const low = parseNepseNumber(tds[7]);
-            const volume = parseNepseNumber(tds[8]);
-            const prevClose = tds.length >= 10 ? parseNepseNumber(tds[9]) : ltp - change;
-            const turnover = ltp * volume;
-            const meta = secMap[sym] || { name: `${sym} Security`, sector: 'Commercial / Hydro / Finance' };
-
-            allStocks.push({
-              symbol: sym,
-              companyName: meta.name,
-              sector: meta.sector,
-              ltp,
-              change,
-              pChange,
-              open,
-              high,
-              low,
-              volume,
-              turnover,
-              prevClose,
-            });
-          }
-        }
-      });
-    } catch (e) {
-      console.error('Error parsing ShareSansar HTML:', e);
-    }
-  }
-
-  // Calculate Market Totals
   let advancedCount = 0;
   let declinedCount = 0;
   let unchangedCount = 0;
@@ -374,65 +488,40 @@ export async function fetchCompleteNepseData(): Promise<CompleteNepsePayload> {
     if (s.change > 0) advancedCount++;
     else if (s.change < 0) declinedCount++;
     else unchangedCount++;
-
     sumTurnover += s.turnover || 0;
     sumVolume += s.volume || 0;
     if (s.trades) sumTrades += s.trades;
   });
 
-  // Calculate Top Gainers, Losers, Turnover, Volume
   const sortedGainers = [...allStocks].sort((a, b) => b.pChange - a.pChange).slice(0, 15);
   const sortedLosers = [...allStocks].sort((a, b) => a.pChange - b.pChange).slice(0, 15);
   const sortedTurnover = [...allStocks].sort((a, b) => b.turnover - a.turnover).slice(0, 15);
   const sortedVolume = [...allStocks].sort((a, b) => b.volume - a.volume).slice(0, 15);
 
-  // Market Status & Summary
-  let isMarketOpen = false;
-  if (marketStatusRes.status === 'fulfilled' && marketStatusRes.value.ok) {
-    try {
-      const statusObj: any = await marketStatusRes.value.json();
-      isMarketOpen = Boolean(statusObj.is_open);
-    } catch (e) {
-      console.error('Error parsing market_status.json:', e);
-    }
-  }
-
-  let totalTurnoverNpr = sumTurnover > 0 ? sumTurnover : 4724523589.99;
-  let totalTradedShares = sumVolume > 0 ? sumVolume : 10121859;
-  let totalTransactions = sumTrades > 0 ? sumTrades : 58420;
-
-  if (marketSummaryRes.status === 'fulfilled' && marketSummaryRes.value.ok) {
-    try {
-      const summaryList: any = await marketSummaryRes.value.json();
-      if (Array.isArray(summaryList)) {
-        for (const item of summaryList) {
-          if (item.detail?.includes('Turnover')) totalTurnoverNpr = parseNepseNumber(item.value);
-          if (item.detail?.includes('Traded Shares')) totalTradedShares = parseNepseNumber(item.value);
-          if (item.detail?.includes('Transactions')) totalTransactions = parseNepseNumber(item.value);
-        }
-      }
-    } catch (e) {
-      console.error('Error parsing market_summary.json:', e);
-    }
-  }
-
-  const dividends = await fetchAuthenticDividends();
+  const isMarketOpen = isNepseTradingSessionOpen(nowDate);
+  const totalTurnoverNpr = summaryTurnover > 0 ? summaryTurnover : sumTurnover;
+  const totalTradedShares = summaryShares > 0 ? summaryShares : sumVolume;
+  const totalTransactions = summaryTrades > 0 ? summaryTrades : sumTrades;
+  const totalScripsTraded = summaryScrips > 0 ? summaryScrips : allStocks.length;
 
   const provenance: DataProvenance = {
-    sourceName: 'Nepal Stock Exchange Limited (NEPSE) Official Realtime Engine',
-    sourceTier: 'TIER_1_PRIMARY_OFFICIAL',
-    sourceUrl: 'https://www.nepalstock.com.np',
+    sourceName: isLiveData
+      ? 'ShareSansar NEPSE Market Feed + YoNEPSE Directory'
+      : 'NEPSE Reference Snapshot (Upstream Temporarily Unreachable)',
+    sourceTier: isLiveData ? 'TIER_1_PRIMARY_OFFICIAL' : 'TIER_2_REPUTABLE_SECONDARY',
+    sourceUrl: 'https://www.sharesansar.com/today-share-price',
     sourcePublishedAtAd: pubAd,
     sourcePublishedAtBs: pubBs,
     retrievedAtIso: retrievedIso,
     lastVerifiedAtIso: retrievedIso,
-    verificationMethod: 'STRICT_FIELD_COMPARE',
-    freshnessState: 'FRESH',
-    isFieldVerified: true,
+    verificationMethod: isLiveData ? 'STRICT_FIELD_COMPARE' : 'PENDING_VERIFICATION',
+    freshnessState: isLiveData ? 'FRESH' : 'STALE',
+    isFieldVerified: isLiveData,
   };
 
   const payload: CompleteNepsePayload = {
-    marketStatus: isMarketOpen ? 'OPEN' : 'CLOSED',
+    marketStatus: isMarketOpen ? 'OPEN' : isLiveData ? 'LATEST PUBLISHED' : 'CLOSED',
+    isLiveData,
     summary: {
       nepseIndex: nepseIdxObj.value,
       nepseChange: nepseIdxObj.change,
@@ -446,7 +535,7 @@ export async function fetchCompleteNepseData(): Promise<CompleteNepsePayload> {
       totalTurnoverNpr,
       totalTradedShares,
       totalTransactions,
-      totalScripsTraded: allStocks.length,
+      totalScripsTraded,
       advancedScrips: advancedCount,
       declinedScrips: declinedCount,
       unchangedScrips: unchangedCount,
@@ -462,9 +551,11 @@ export async function fetchCompleteNepseData(): Promise<CompleteNepsePayload> {
     topTurnover: sortedTurnover,
     topVolume: sortedVolume,
     dividends,
-    totalListedSecurities: Object.keys(secMap).length || 647,
-    dataSource: 'Nepal Stock Exchange (NEPSE) Realtime Feed + SEBON Gateway Mirror',
-    officialUrl: 'https://www.nepalstock.com.np',
+    totalListedSecurities: Object.keys(secMap).length || allStocks.length,
+    dataSource: isLiveData
+      ? 'ShareSansar Live NEPSE Feed + YoNEPSE Securities Registry'
+      : 'NEPSE Reference Snapshot (Live Upstream Offline)',
+    officialUrl: 'https://www.sharesansar.com/market',
     sourcePublishedAtAd: pubAd,
     sourcePublishedAtBs: pubBs,
     retrievedAtIso: retrievedIso,
@@ -473,8 +564,10 @@ export async function fetchCompleteNepseData(): Promise<CompleteNepsePayload> {
     provenance,
   };
 
-  completePayloadCache = payload;
-  lastCacheFetchTime = now;
+  if (isLiveData) {
+    completePayloadCache = payload;
+    lastCacheFetchTime = now;
+  }
 
   return payload;
 }

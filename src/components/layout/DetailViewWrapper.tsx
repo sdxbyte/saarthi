@@ -146,8 +146,8 @@ export const DetailViewWrapper: React.FC<DetailViewWrapperProps> = ({
       {/* Main Interactive Tool Area */}
       <section className="pt-1">{children}</section>
 
-      {/* Related Quick Jumps */}
-      {relatedLinks.length > 0 && (
+      {/* Related Quick Jumps (Website SEO cross-links; hidden inside native Android APK) */}
+      {!isNativeApk && relatedLinks.length > 0 && (
         <section className="pt-8 mt-8 border-t border-slate-200 dark:border-slate-800 space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Related in SAARTHI
@@ -161,7 +161,7 @@ export const DetailViewWrapper: React.FC<DetailViewWrapperProps> = ({
                   triggerHaptic('light');
                   onNavigateTab(link.tab);
                 }}
-                className="min-h-[38px] text-xs font-medium px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] hover:border-blue-400 dark:hover:border-blue-500 text-slate-700 dark:text-slate-200 hover:text-[#0B1F3A] dark:hover:text-white transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
+                className="min-h-[44px] text-xs font-medium px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] hover:border-blue-400 dark:hover:border-blue-500 text-slate-700 dark:text-slate-200 hover:text-[#0B1F3A] dark:hover:text-white transition-transform active:scale-95 cursor-pointer whitespace-nowrap"
               >
                 {link.label} →
               </button>

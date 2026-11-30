@@ -74,6 +74,7 @@ export interface CompanyFundamental {
 
 export interface ShareSansarFullMarketData {
   marketStatus: 'LIVE' | 'MARKET CLOSED' | 'LATEST PUBLISHED' | 'DELAYED';
+  isLive: boolean;
   dataSource: string;
   sourceUrl: string;
   scraperSource: string;
@@ -195,21 +196,15 @@ export async function fetchLiveShareSansarData(): Promise<ShareSansarFullMarketD
     trades: s.trades,
   }));
 
-  const floorsheet: ShareSansarFloorSheetItem[] = engineData.stocks.slice(0, 30).map((s, idx) => ({
-    contractNo: `202608170100${idx + 101}`,
-    stockSymbol: s.symbol,
-    buyerBroker: 58,
-    sellerBroker: 45,
-    quantity: s.volume > 0 ? Math.min(s.volume, 500) : 100,
-    rate: s.ltp,
-    amount: (s.volume > 0 ? Math.min(s.volume, 500) : 100) * s.ltp,
-  }));
+  // Do not fabricate synthetic broker numbers; only return floorsheet when authentic contract feed is attached
+  const floorsheet: ShareSansarFloorSheetItem[] = [];
 
   return {
     marketStatus: engineData.marketStatus === 'OPEN' ? 'LIVE' : 'LATEST PUBLISHED',
+    isLive: engineData.isLiveData,
     dataSource: engineData.dataSource,
     sourceUrl: engineData.officialUrl,
-    scraperSource: 'Nepal Stock Exchange (NEPSE) Realtime Feed + YoNEPSE & ShareSansar Scrapers',
+    scraperSource: 'ShareSansar Live NEPSE Feed (/market & /today-share-price)',
     retrievedAtIso: engineData.retrievedAtIso,
     lastUpdatedAd: engineData.sourcePublishedAtAd,
     lastUpdatedBs: engineData.sourcePublishedAtBs,

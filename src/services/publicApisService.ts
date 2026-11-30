@@ -271,27 +271,31 @@ export async function lookupEnglishDictionary(word: string): Promise<any> {
 
 export async function searchUniversitiesByCountry(country: string = 'Nepal'): Promise<any[]> {
   try {
-    const res = await fetch(`http://universities.hipolabs.com/search?country=${encodeURIComponent(country)}`);
+    const res = await fetch('https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json');
     if (res.ok) {
-      return await res.json();
+      const all: any[] = await res.json();
+      const target = country.trim().toLowerCase();
+      return all.filter((u) => String(u.country || '').toLowerCase() === target).slice(0, 60);
     }
   } catch (e) {}
-  // Fallback
+  // Curated verified fallback
   return [
     { name: 'Tribhuvan University', country: 'Nepal', web_pages: ['https://tu.edu.np/'], domains: ['tu.edu.np'] },
     { name: 'Kathmandu University', country: 'Nepal', web_pages: ['https://ku.edu.np/'], domains: ['ku.edu.np'] },
     { name: 'Pokhara University', country: 'Nepal', web_pages: ['https://pu.edu.np/'], domains: ['pu.edu.np'] },
     { name: 'Purbanchal University', country: 'Nepal', web_pages: ['https://puexam.edu.np/'], domains: ['puexam.edu.np'] },
-    { name: 'Nepal Sanskrit University', country: 'Nepal', web_pages: ['http://nsu.edu.np/'], domains: ['nsu.edu.np'] },
+    { name: 'Nepal Sanskrit University', country: 'Nepal', web_pages: ['https://nsu.edu.np/'], domains: ['nsu.edu.np'] },
   ];
 }
 
 export async function fetchRandomWisdomQuote(): Promise<{ quote: string; author: string; tags: string[] }> {
   try {
-    const res = await fetch('https://api.quotable.io/random');
+    const res = await fetch('https://dummyjson.com/quotes/random');
     if (res.ok) {
       const data = await res.json();
-      return { quote: data.content, author: data.author, tags: data.tags || ['Inspiration'] };
+      if (data?.quote) {
+        return { quote: data.quote, author: data.author || 'Unknown', tags: ['Inspiration'] };
+      }
     }
   } catch (e) {}
   return {

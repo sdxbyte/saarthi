@@ -48,8 +48,6 @@ type AuthTabMode = 'cloud_signin' | 'cloud_signup' | 'local_signin' | 'local_sig
 function mapFirebaseAuthError(err: any): string {
   const code = err?.code || '';
   switch (code) {
-    case 'auth/webview-google-blocked':
-      return 'Google popup is restricted inside the Android app shell. Sign in below with the same Email & Password used on the website to sync everything seamlessly.';
     case 'auth/popup-closed-by-user':
       return 'Google sign-in window was closed before completing authentication.';
     case 'auth/popup-blocked':
@@ -156,6 +154,14 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
     setEditNagarikId(userProfile.nagarikId || '');
   }, [userProfile.phone, userProfile.nagarikId]);
 
+  useEffect(() => {
+    if (isOpen && firebaseUser && authError === null && successMsg?.includes('browser window')) {
+      setSuccessMsg('Signed in with Google. Website and Android data now sync together.');
+      const t = setTimeout(() => onClose(), 700);
+      return () => clearTimeout(t);
+    }
+  }, [authError, firebaseUser, isOpen, onClose, successMsg]);
+
   if (!isOpen) return null;
 
   const isDark = theme === 'dark';
@@ -167,7 +173,11 @@ export const AuthLoginModal: React.FC<AuthLoginModalProps> = ({
     setSuccessMsg(null);
     setIsSubmitting(true);
     try {
-      await signInGoogle();
+      const result = await signInGoogle();
+      if (result && typeof result === 'object' && 'launchedExternalBrowser' in result && result.launchedExternalBrowser) {
+        setSuccessMsg('Finish Google Sign-In in the browser window that opened — SAARTHI will resume automatically.');
+        return;
+      }
       setSuccessMsg('Signed in with Google. Website and Android data now sync together.');
       setTimeout(() => onClose(), 700);
     } catch (err: any) {

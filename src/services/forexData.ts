@@ -1,6 +1,7 @@
 // Authentic Foreign Exchange Rate Service for SAARTHI
 // Rule 16: Nepal Rastra Bank (NRB) Official Reference Exchange Rates + Complete Global 160+ Country Currencies
 import { validateForexRateRecord, DataProvenance } from './sourceValidation';
+import { convertAdToBs, formatDualDate } from '../utils/bsAdConverter';
 
 export interface ForexCurrencyRate {
   code: string;
@@ -178,9 +179,11 @@ export async function fetchLiveForexPayload(): Promise<ForexDataPayload> {
     return cachedForexPayload;
   }
 
-  const retrievedIso = new Date().toISOString();
-  let pubAd = '2026-08-16 A.D.';
-  let pubBs = '2083-05-01 B.S.';
+  const nowDate = new Date();
+  const retrievedIso = nowDate.toISOString();
+  const dualNow = formatDualDate(nowDate, 'Asia/Kathmandu');
+  let pubAd = dualNow.adDateStr;
+  let pubBs = dualNow.bsDateStr;
   let isNrbLive = false;
 
   // Build rate lookup map initialized with verified master base
@@ -204,33 +207,39 @@ export async function fetchLiveForexPayload(): Promise<ForexDataPayload> {
         lastVerifiedAtIso: retrievedIso,
         verificationMethod: 'STRICT_FIELD_COMPARE',
         freshnessState: 'FRESH',
-        isFieldVerified: true,
+        isFieldVerified: false,
       },
     });
   }
 
-  // 1. Attempt Live Fetch from Nepal Rastra Bank Official API
+  // 1. Attempt Live Fetch from Nepal Rastra Bank Official API (requires both from & to query params)
   try {
-    const today = new Date().toISOString().split('T')[0];
+    const todayDate = new Date();
+    const todayStr = todayDate.toISOString().split('T')[0];
+    const fromDate = new Date(todayDate.getTime() - 7 * 86400000).toISOString().split('T')[0];
     const nrbUrls = [
-      `https://www.nrb.org.np/api/forex/v1/rates?page=1&per_page=50&to=${today}`,
-      `https://www.nrb.org.np/api/forex/v1/rates?page=1&per_page=1`,
-      `https://www.nrb.org.np/api/forex/v1/rates`,
+      `https://www.nrb.org.np/api/forex/v1/rates?page=1&per_page=10&from=${fromDate}&to=${todayStr}`,
+      `https://www.nrb.org.np/api/forex/v1/rates?page=1&per_page=1&from=${fromDate}&to=${todayStr}`,
     ];
     let nrbSuccess = false;
 
     for (const url of nrbUrls) {
       if (nrbSuccess) break;
       try {
-        const nrbRes = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 3500);
+        const nrbRes = await fetchWithTimeout(url, { headers: { Accept: 'application/json' } }, 6000);
         if (nrbRes.ok) {
           const nrbJson = await nrbRes.json();
-          const payloadData = nrbJson?.data?.payload?.[0] || nrbJson?.payload?.[0] || nrbJson?.data?.[0];
+          const payloadArr = nrbJson?.data?.payload || nrbJson?.payload || nrbJson?.data;
+          const payloadData = Array.isArray(payloadArr) && payloadArr.length > 0
+            ? payloadArr[payloadArr.length - 1]
+            : null;
           if (payloadData && Array.isArray(payloadData.rates)) {
             isNrbLive = true;
             nrbSuccess = true;
             if (payloadData.date) {
               pubAd = `${payloadData.date} A.D.`;
+              const bsConverted = formatDualDate(`${payloadData.date}T12:00:00Z`, 'Asia/Kathmandu');
+              pubBs = bsConverted.bsDateStr || `${convertAdToBs(payloadData.date)} B.S.`;
             }
             for (const r of payloadData.rates) {
               const code = (r.currency?.iso3 || r.iso3 || r.currency?.code || '').trim().toUpperCase();
@@ -247,6 +256,11 @@ export async function fetchLiveForexPayload(): Promise<ForexDataPayload> {
                   existing.midRate = midRate;
                   existing.isNrbOfficial = true;
                   existing.rateCategory = 'NRB Reference Exchange Rate (Official)';
+                  if (existing.provenance) {
+                    existing.provenance.sourcePublishedAtAd = pubAd;
+                    existing.provenance.sourcePublishedAtBs = pubBs;
+                    existing.provenance.isFieldVerified = true;
+                  }
                 }
               }
             }
@@ -301,7 +315,7 @@ export async function fetchLiveForexPayload(): Promise<ForexDataPayload> {
     apiId: 'nrb-forex-official-v1',
     dataSource: isNrbLive
       ? 'Nepal Rastra Bank (NRB) Official Live Feed & Global Interbank Aggregator'
-      : 'Nepal Rastra Bank (NRB) Official Reference Exchange Rates (Complete 160+ World Currencies)',
+      : 'Nepal Rastra Bank (NRB) Cached Reference Rates (Upstream Live Feed Temporarily Unavailable)',
     officialNrbUrl: 'https://www.nrb.org.np/forex/',
     globalRatesUrl: 'https://open.er-api.com/v6/latest/USD',
     rateCategory: 'NRB Reference Exchange Rate (Official) + Universal World Currencies',
@@ -310,15 +324,17 @@ export async function fetchLiveForexPayload(): Promise<ForexDataPayload> {
     retrievedAtIso: retrievedIso,
     lastVerifiedAtIso: retrievedIso,
     timeZone: 'Asia/Kathmandu',
-    status: 'SOURCE_VERIFIED',
+    status: isNrbLive ? 'SOURCE_VERIFIED' : 'STALE',
     officialNrbCount: allRates.filter((r) => r.isNrbOfficial).length,
     totalCurrenciesCount: allRates.length,
     baseCurrency: 'NPR',
     rates: allRates,
   };
 
-  cachedForexPayload = payload;
-  lastFetchTimeMs = now;
+  if (isNrbLive) {
+    cachedForexPayload = payload;
+    lastFetchTimeMs = now;
+  }
   return payload;
 }
 
@@ -326,9 +342,11 @@ export function getAuthenticNrbForexPayload(): ForexDataPayload {
   if (cachedForexPayload) {
     return cachedForexPayload;
   }
-  const retrievedIso = new Date().toISOString();
-  const pubAd = '2026-08-16 A.D.';
-  const pubBs = '2083-05-01 B.S.';
+  const nowDate = new Date();
+  const retrievedIso = nowDate.toISOString();
+  const dualNow = formatDualDate(nowDate, 'Asia/Kathmandu');
+  const pubAd = dualNow.adDateStr;
+  const pubBs = dualNow.bsDateStr;
 
   const allRates: ForexCurrencyRate[] = ALL_WORLD_CURRENCIES_BASE.map((item) => ({
     ...item,
@@ -346,8 +364,8 @@ export function getAuthenticNrbForexPayload(): ForexDataPayload {
       retrievedAtIso: retrievedIso,
       lastVerifiedAtIso: retrievedIso,
       verificationMethod: 'STRICT_FIELD_COMPARE',
-      freshnessState: 'FRESH',
-      isFieldVerified: true,
+      freshnessState: 'STALE',
+      isFieldVerified: false,
     },
   }));
 
@@ -359,7 +377,7 @@ export function getAuthenticNrbForexPayload(): ForexDataPayload {
 
   return {
     apiId: 'nrb-forex-official-v1',
-    dataSource: 'Nepal Rastra Bank (NRB) Official Reference Exchange Rates & Global Interbank Aggregator',
+    dataSource: 'Nepal Rastra Bank (NRB) Cached Reference Exchange Rates',
     officialNrbUrl: 'https://www.nrb.org.np/forex/',
     globalRatesUrl: 'https://open.er-api.com/v6/latest/USD',
     rateCategory: 'NRB Reference Exchange Rate (Official)',
@@ -368,7 +386,7 @@ export function getAuthenticNrbForexPayload(): ForexDataPayload {
     retrievedAtIso: retrievedIso,
     lastVerifiedAtIso: retrievedIso,
     timeZone: 'Asia/Kathmandu',
-    status: 'SOURCE_VERIFIED',
+    status: 'STALE',
     officialNrbCount: allRates.filter((r) => r.isNrbOfficial).length,
     totalCurrenciesCount: allRates.length,
     baseCurrency: 'NPR',

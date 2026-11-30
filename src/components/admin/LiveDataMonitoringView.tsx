@@ -733,7 +733,7 @@ export const LiveDataMonitoringView: React.FC = () => {
                   required
                   value={newApiUrl}
                   onChange={(e) => setNewApiUrl(e.target.value)}
-                  placeholder="https://api.example.gov.np/v1/feed"
+                  placeholder="https://api.nrb.org.np/v1/feed"
                   className="w-full bg-slate-950 text-white rounded-xl px-3 py-2 border border-slate-800 focus:border-blue-500 focus:outline-none font-mono"
                 />
               </div>

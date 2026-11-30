@@ -1,4 +1,5 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import { EditorialHeader } from './components/layout/EditorialHeader';
 import { EditorialFooter } from './components/layout/EditorialFooter';
 import { MobileBottomNav } from './components/layout/MobileBottomNav';
@@ -21,7 +22,10 @@ import { RadioMiniPlayer } from './components/sajilo/RadioMiniPlayer';
 import { getTabFromPath, syncUrlWithTab, AppTabRoute } from './utils/routingEngine';
 import { recordRecentModule } from './services/dashboardPrefsService';
 import { isNativeAndroidShell } from './utils/apiClient';
-import { syncAndroidSystemBars } from './utils/appFeedback';
+import { closeExternalBrowser } from './utils/externalLinks';
+import { syncAndroidSystemBars, triggerHaptic } from './utils/appFeedback';
+
+const ApkOAuthRelayView = lazy(() => import('./components/auth/ApkOAuthRelayView').then(m => ({ default: m.ApkOAuthRelayView })));
 
 // Lazy-loaded Modals & Heavy Shells (reduces initial bundle weight)
 const GlobalSearchModal = lazy(() => import('./components/search/GlobalSearchModal').then(m => ({ default: m.GlobalSearchModal })));
@@ -83,12 +87,17 @@ function SaarthiAppShell({
   const {
     userProfile,
     setLocalUserProfile,
+    signInWithGoogleToken,
     signOutAll,
     conflicts,
     resolveSyncConflict,
     vaultDocs,
   } = useSyncAuth();
   const isNativeApk = isNativeAndroidShell();
+  const isApkOAuthRelayRoute =
+    typeof window !== 'undefined' &&
+    !isNativeApk &&
+    window.location.pathname.replace(/\/$/, '') === '/auth-apk';
 
   useEffect(() => {
     void syncAndroidSystemBars(resolvedTheme === 'dark');
@@ -100,9 +109,15 @@ function SaarthiAppShell({
     }
     return 'home';
   });
+  const tabHistoryRef = useRef<string[]>([]);
 
   const setActiveTab = (tab: string) => {
-    setActiveTabState(tab);
+    setActiveTabState((prev) => {
+      if (prev && prev !== tab) {
+        tabHistoryRef.current = [...tabHistoryRef.current.slice(-19), prev];
+      }
+      return tab;
+    });
     recordRecentModule(tab);
     syncUrlWithTab(tab as AppTabRoute);
     if (typeof window !== 'undefined') {
@@ -128,6 +143,81 @@ function SaarthiAppShell({
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(null);
   const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
+
+  // Native Android APK OAuth Deep Link + Hardware Back Navigation Stack
+  useEffect(() => {
+    if (!isNativeApk) return;
+
+    const urlListenerPromise = CapApp.addListener('appUrlOpen', ({ url }) => {
+      if (!url || !url.startsWith('com.sdxbyte.saarthi://auth')) return;
+      void closeExternalBrowser();
+      try {
+        const parsed = new URL(url);
+        const token = parsed.searchParams.get('googleIdToken');
+        if (token) {
+          void signInWithGoogleToken(token).then(() => {
+            triggerHaptic('success');
+            setIsAuthModalOpen(false);
+          });
+        }
+      } catch {
+        // Ignore malformed deep link
+      }
+    });
+
+    const backListenerPromise = CapApp.addListener('backButton', () => {
+      if (isSearchOpen) {
+        setIsSearchOpen(false);
+        return;
+      }
+      if (isAuthModalOpen) {
+        setIsAuthModalOpen(false);
+        return;
+      }
+      if (isSajiloTrayOpen) {
+        setIsSajiloTrayOpen(false);
+        return;
+      }
+      if (isConflictModalOpen) {
+        setIsConflictModalOpen(false);
+        return;
+      }
+      if (isAdminLoginModalOpen) {
+        setIsAdminLoginModalOpen(false);
+        return;
+      }
+      const prevTab = tabHistoryRef.current.pop();
+      if (prevTab) {
+        triggerHaptic('light');
+        setActiveTabState(prevTab);
+        syncUrlWithTab(prevTab as AppTabRoute);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (activeTab !== 'home' && activeTab !== 'dashboard') {
+        triggerHaptic('light');
+        setActiveTabState('home');
+        syncUrlWithTab('home');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      void CapApp.minimizeApp();
+    });
+
+    return () => {
+      void urlListenerPromise.then((h) => h.remove()).catch(() => {});
+      void backListenerPromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, [
+    activeTab,
+    isAdminLoginModalOpen,
+    isAuthModalOpen,
+    isConflictModalOpen,
+    isNativeApk,
+    isSajiloTrayOpen,
+    isSearchOpen,
+    signInWithGoogleToken,
+  ]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -249,6 +339,14 @@ function SaarthiAppShell({
         break;
     }
   };
+
+  if (isApkOAuthRelayRoute) {
+    return (
+      <Suspense fallback={<LoadingSpinner label="Loading Google Sign-In..." />}>
+        <ApkOAuthRelayView />
+      </Suspense>
+    );
+  }
 
   if (isAdminLoggedIn && currentAdmin) {
     return (
