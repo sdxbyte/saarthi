@@ -21,7 +21,7 @@ import {
   Sparkles,
   Info
 } from 'lucide-react';
-import { getSuperAdminCreds, updateSuperAdminPassword } from '../../../utils/superAdminAuth';
+import { getSuperAdminCreds, adminFetch } from '../../../utils/superAdminAuth';
 
 interface DeveloperSettingsViewProps {
   refreshIntervalMins: number;
@@ -37,8 +37,6 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
   const [githubRepoUrl, setGithubRepoUrl] = useState<string>('https://github.com/sdxbyte/saarthi');
   const [githubBranch, setGithubBranch] = useState<string>('main');
   const [storageLocation, setStorageLocation] = useState<string>('Google Cloud Storage Bucket (GCS)');
-  const [developerPin, setDeveloperPin] = useState<string>('');
-  const [requirePinForExports, setRequirePinForExports] = useState<boolean>(true);
   const [emailAlertsEnabled, setEmailAlertsEnabled] = useState<boolean>(true);
   const [showSavedToast, setShowSavedToast] = useState<boolean>(false);
 
@@ -56,22 +54,15 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
   const [isSendingSummary, setIsSendingSummary] = useState<boolean>(false);
   const [isSmtpConfigured, setIsSmtpConfigured] = useState<boolean>(false);
 
-  // Super Admin Account Password state
-  const [superAdminCreds, setSuperAdminCreds] = useState(getSuperAdminCreds());
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordSuccessMsg, setPasswordSuccessMsg] = useState('');
-  const [passwordErrorMsg, setPasswordErrorMsg] = useState('');
+  const [superAdminCreds] = useState(getSuperAdminCreds());
 
   useEffect(() => {
-    setSuperAdminCreds(getSuperAdminCreds());
-    // Load existing SMTP config
     fetchSmtpConfig();
   }, []);
 
   const fetchSmtpConfig = async () => {
     try {
-      const res = await fetch('/api/smtp/config');
+      const res = await adminFetch('/api/smtp/config');
       if (res.ok) {
         const json = await res.json();
         if (json.config) {
@@ -92,7 +83,7 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
     setSmtpStatusMessage('');
     setSmtpStatusType('');
     try {
-      const res = await fetch('/api/smtp/config', {
+      const res = await adminFetch('/api/smtp/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -107,9 +98,9 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
       const data = await res.json();
       if (res.ok && data.success) {
         setSmtpStatusType('success');
-        setSmtpStatusMessage('SMTP configuration & email notifications successfully saved!');
+        setSmtpStatusMessage('Mail relay configuration successfully saved!');
         setIsSmtpConfigured(true);
-        setSmtpPass(''); // clear input for security
+        setSmtpPass('');
         onAddAuditLog('SMTP Settings Saved', 'SETTINGS', 'INFO', `Configured SMTP host ${smtpHost} with recipient ${adminEmail}`);
       } else {
         setSmtpStatusType('error');
@@ -126,7 +117,7 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
     setSmtpStatusMessage('');
     setSmtpStatusType('info');
     try {
-      const res = await fetch('/api/smtp/test-email', {
+      const res = await adminFetch('/api/smtp/test-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ recipient: adminEmail }),
@@ -153,7 +144,7 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
     setSmtpStatusMessage('');
     setSmtpStatusType('info');
     try {
-      const res = await fetch('/api/email/trigger-summary', {
+      const res = await adminFetch('/api/email/trigger-summary', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -174,35 +165,13 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
     }
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasswordErrorMsg('');
-    setPasswordSuccessMsg('');
-
-    if (!newPassword || newPassword.length < 6) {
-      setPasswordErrorMsg('New password must be at least 6 characters long.');
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setPasswordErrorMsg('New password and confirm password do not match.');
-      return;
-    }
-
-    updateSuperAdminPassword(newPassword);
-    setSuperAdminCreds(getSuperAdminCreds());
-    setNewPassword('');
-    setConfirmPassword('');
-    setPasswordSuccessMsg('Super Admin password successfully updated and persisted!');
-    onAddAuditLog('Super Admin Password Changed', 'AUTH', 'WARN', 'Owner changed Super Admin password credentials.');
-    setTimeout(() => setPasswordSuccessMsg(''), 4000);
-  };
-
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    handleSaveSmtpSettings();
+    if (smtpPass.trim()) {
+      void handleSaveSmtpSettings();
+    }
     setShowSavedToast(true);
-    onAddAuditLog('Developer Settings Saved', 'SETTINGS', 'INFO', 'Updated GitHub repo, auto-refresh frequency, and security PIN rules.');
+    onAddAuditLog('Developer Settings Saved', 'SETTINGS', 'INFO', 'Updated GitHub repo and auto-refresh configuration.');
     setTimeout(() => setShowSavedToast(false), 3000);
   };
 
@@ -244,10 +213,10 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
             <span className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-bold border flex items-center gap-1.5 ${
               isSmtpConfigured
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
-                : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                : 'bg-slate-800 border-slate-700 text-slate-300'
             }`}>
-              <div className={`w-2 h-2 rounded-full ${isSmtpConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-              {isSmtpConfigured ? 'SMTP LIVE CONFIGURED' : 'PENDING CREDENTIALS'}
+              <div className={`w-2 h-2 rounded-full ${isSmtpConfigured ? 'bg-emerald-400' : 'bg-slate-400'}`} />
+              {isSmtpConfigured ? 'CUSTOM SMTP ACTIVE' : 'OPTIONAL MAIL RELAY'}
             </span>
           </div>
         </div>
@@ -273,17 +242,6 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
             </div>
           </div>
         )}
-
-        {/* Instructions / Google App Password Tip */}
-        <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800/80 text-xs text-slate-300 space-y-2">
-          <div className="flex items-center gap-2 text-amber-300 font-bold">
-            <Sparkles className="w-4 h-4 text-amber-400" />
-            <span>Gmail SMTP Requirements (Google 2-Step Verification)</span>
-          </div>
-          <p className="text-slate-400 leading-relaxed text-[11px]">
-            To enable Gmail to send automated update emails to <code>sudipadhikari8107@gmail.com</code>, enter your 16-character <strong>Google App Password</strong> below (generated under <em>Google Account &rarr; Security &rarr; 2-Step Verification &rarr; App Passwords</em>). Standard Gmail passwords are restricted by Google Modern Auth.
-          </p>
-        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
           <div>
@@ -463,37 +421,14 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Security Credentials & Notifications */}
+        {/* Notification Rules */}
         <div className="p-6 rounded-3xl bg-slate-900 border border-slate-800 space-y-4">
           <h3 className="text-sm font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
-            <Key className="w-4 h-4 text-amber-400" />
-            <span>Security PIN & Notification Rules</span>
+            <Bell className="w-4 h-4 text-amber-400" />
+            <span>Notification Alert Rules</span>
           </h3>
 
           <div className="space-y-3 text-xs">
-            <div>
-              <label className="block font-bold text-slate-300 mb-1">Super Admin Security PIN Code</label>
-              <input
-                type="password"
-                value={developerPin}
-                onChange={(e) => setDeveloperPin(e.target.value)}
-                className="w-full max-w-xs bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-white font-mono text-sm focus:outline-none focus:border-amber-500"
-              />
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <input
-                type="checkbox"
-                id="reqPin"
-                checked={requirePinForExports}
-                onChange={(e) => setRequirePinForExports(e.target.checked)}
-                className="rounded border-slate-800 bg-slate-950 text-amber-500 focus:ring-0"
-              />
-              <label htmlFor="reqPin" className="text-slate-300 font-medium">
-                Require PIN verification before executing GitHub pushes or critical platform updates.
-              </label>
-            </div>
-
             <div className="flex items-center gap-3">
               <input
                 type="checkbox"
@@ -509,82 +444,28 @@ export const DeveloperSettingsView: React.FC<DeveloperSettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Super Admin Owner Credentials & Password Change */}
+        {/* Platform Owner Account Status */}
         <div className="p-6 rounded-3xl bg-slate-900 border border-amber-500/30 space-y-4 shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-amber-400" />
-              <span>Super Admin Account & Password Management</span>
+              <span>Platform Owner Access Mode</span>
             </h3>
-            <span className="px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[10px] font-mono font-bold text-amber-400 uppercase">
-              Full Access Owner
+            <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-400 uppercase">
+              Passwordless Google Auth
             </span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs font-mono">
             <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-              <span className="text-slate-500 block text-[10px] uppercase">Username Identifier</span>
-              <span className="text-white font-bold text-sm">{superAdminCreds.username}</span>
+              <span className="text-slate-500 block text-[10px] uppercase">Authentication Method</span>
+              <span className="text-white font-bold text-sm">{superAdminCreds.authMode}</span>
             </div>
             <div className="p-3 rounded-2xl bg-slate-950 border border-slate-800">
-              <span className="text-slate-500 block text-[10px] uppercase">Primary Super Admin Email</span>
+              <span className="text-slate-500 block text-[10px] uppercase">Verified Owner Email</span>
               <span className="text-white font-bold text-sm">{superAdminCreds.email}</span>
             </div>
           </div>
-
-          <form onSubmit={handleChangePassword} className="space-y-3 pt-2">
-            <div className="text-xs font-bold text-slate-300 flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-amber-400" />
-              <span>Change Super Admin Password</span>
-            </div>
-
-            {passwordErrorMsg && (
-              <div className="p-2.5 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-300 text-xs">
-                {passwordErrorMsg}
-              </div>
-            )}
-
-            {passwordSuccessMsg && (
-              <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-800 text-emerald-300 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{passwordSuccessMsg}</span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-slate-400 text-[11px] font-semibold mb-1">New Password</label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new password"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-sans"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-400 text-[11px] font-semibold mb-1">Confirm New Password</label>
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm new password"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-sans"
-                  required
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              className="px-4 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-amber-500/40 text-amber-400 hover:text-amber-300 font-bold text-xs transition-all flex items-center gap-2"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Update Super Admin Password</span>
-            </button>
-          </form>
         </div>
 
         <button

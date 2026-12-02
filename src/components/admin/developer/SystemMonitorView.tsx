@@ -66,7 +66,7 @@ export const SystemMonitorView: React.FC<SystemMonitorViewProps> = ({
       badgeColor: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
       uptime: '99.99%',
       latency: '22ms',
-      details: 'Real-time Push Notifications, User Auth & Document Vault',
+      details: 'Real-time Google Auth, Synced Shortcuts & Expiry Reminders',
       icon: HardDrive,
     },
   ];

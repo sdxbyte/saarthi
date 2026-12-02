@@ -118,8 +118,8 @@ export const AccountDeletionView: React.FC<AccountDeletionViewProps> = ({
             </h3>
             <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
               {currentLang === 'ne'
-                ? `हामीले ${email} को लागि खारेजी अनुरोध प्राप्त गरेका छौं। लोकल प्रोफाइल र कागजात भल्ट खाली गरिएको छ र सर्भर रेकर्ड ७ कार्यदिन भित्र स्थायी रूपमा मेटाइनेछ।`
-                : `Your local profile and document vault for ${email} have been cleared, and server-side records will be permanently purged within 7 business days.${ticketRef ? ` Tracking ID: ${ticketRef}.` : ''}`}
+                ? `हामीले ${email} को लागि खारेजी अनुरोध प्राप्त गरेका छौं। लोकल प्रोफाइल र म्याद रिमाइन्डर खाली गरिएको छ र सर्भर रेकर्ड ७ कार्यदिन भित्र स्थायी रूपमा मेटाइनेछ।`
+                : `Your local profile and expiry reminders for ${email} have been cleared, and server-side records will be permanently purged within 7 business days.${ticketRef ? ` Tracking ID: ${ticketRef}.` : ''}`}
             </p>
             <div className="pt-4">
               <button
@@ -140,7 +140,7 @@ export const AccountDeletionView: React.FC<AccountDeletionViewProps> = ({
                 </strong>
                 <ul className={`list-disc list-inside space-y-1 text-[11px] ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
                   <li>{currentLang === 'ne' ? 'तपाईंको प्रयोगकर्ता प्रोफाइल तथा लगइन विवरण' : 'User profile, email, and authentication credentials'}</li>
-                  <li>{currentLang === 'ne' ? 'व्यक्तिगत कागजात, दर्ता गरिएका गुनासा तथा इतिहास' : 'Saved documents, filed grievance reports, and activity logs'}</li>
+                  <li>{currentLang === 'ne' ? 'व्यक्तिगत म्याद रिमाइन्डर, दर्ता गरिएका गुनासा तथा इतिहास' : 'Saved expiry reminders, filed grievance reports, and activity logs'}</li>
                   <li>{currentLang === 'ne' ? 'नोटिफिकेसन तथा प्राथमिकता सेटिङहरू' : 'Notification preferences and synced settings'}</li>
                 </ul>
               </div>

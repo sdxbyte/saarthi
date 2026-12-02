@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
-import { ShieldCheck, Lock, Mail, AlertCircle, X, KeyRound, ArrowRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ShieldCheck, AlertCircle, X, ArrowRight, Chrome, Loader2 } from 'lucide-react';
 import { AdminUser } from '../../types/admin';
-import { authenticateAdminAsync } from '../../utils/superAdminAuth';
+import {
+  authenticateAdminWithFirebaseToken,
+  OWNER_ADMIN_EMAIL,
+} from '../../utils/superAdminAuth';
+import { useSyncAuth } from '../../context/SyncAuthContext';
+import { auth, mapFirebaseAuthError } from '../../lib/firebase';
 
 interface AdminLoginModalProps {
   isOpen: boolean;
@@ -10,36 +15,15 @@ interface AdminLoginModalProps {
 }
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClose, onLoginSuccess }) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const { firebaseUser, signInGoogle } = useSyncAuth();
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [showForgotMsg, setShowForgotMsg] = useState(false);
 
-  if (!isOpen) return null;
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setShowForgotMsg(false);
-
-    const cleanInput = email.trim();
-
-    if (!cleanInput) {
-      setError('Username or Email address is required.');
-      return;
-    }
-    if (!password) {
-      setError('Password is required.');
-      return;
-    }
-
+  const finalizeOwnerLogin = async (token: string) => {
     setIsLoading(true);
-
+    setError('');
     try {
-      const authResult = await authenticateAdminAsync(cleanInput, password);
-      setIsLoading(false);
-
+      const authResult = await authenticateAdminWithFirebaseToken(token);
       if (authResult.authenticated && authResult.userProfile) {
         const loggedInUser: AdminUser = {
           id: authResult.userProfile.id,
@@ -53,14 +37,69 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
         };
         onLoginSuccess(loggedInUser);
         onClose();
-        setEmail('');
-        setPassword('');
       } else {
-        setError(authResult.errorMessage || 'Access Denied: Account not authorized.');
+        setError(authResult.errorMessage || 'Access Denied: Owner Google account verification failed.');
       }
+    } catch {
+      setError('Unable to verify Google Sign-In session. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen || !firebaseUser) return;
+    if (firebaseUser.email?.toLowerCase() === OWNER_ADMIN_EMAIL && firebaseUser.emailVerified) {
+      void firebaseUser.getIdToken().then((token) => {
+        if (token) void finalizeOwnerLogin(token);
+      });
+    }
+  }, [isOpen, firebaseUser]);
+
+  if (!isOpen) return null;
+
+  const handleGoogleOwnerSignIn = async () => {
+    setError('');
+    setIsLoading(true);
+    try {
+      if (
+        firebaseUser &&
+        firebaseUser.email?.toLowerCase() === OWNER_ADMIN_EMAIL &&
+        firebaseUser.emailVerified
+      ) {
+        const token = await firebaseUser.getIdToken();
+        await finalizeOwnerLogin(token);
+        return;
+      }
+
+      const result = await signInGoogle();
+      if (result && 'launchedExternalBrowser' in result && result.launchedExternalBrowser) {
+        setIsLoading(false);
+        return;
+      }
+      if (result && 'redirected' in result && result.redirected) {
+        return;
+      }
+
+      const activeUser = auth.currentUser;
+      if (!activeUser) {
+        setIsLoading(false);
+        return;
+      }
+
+      if (activeUser.email?.toLowerCase() !== OWNER_ADMIN_EMAIL || !activeUser.emailVerified) {
+        setError(`Signed in as ${activeUser.email || 'another user'}. Please select the verified platform owner Google account.`);
+        setIsLoading(false);
+        return;
+      }
+
+      const token = await activeUser.getIdToken();
+      await finalizeOwnerLogin(token);
     } catch (err: any) {
       setIsLoading(false);
-      setError('An error occurred during authentication. Please try again.');
+      if (err?.code !== 'auth/popup-closed-by-user') {
+        setError(mapFirebaseAuthError(err));
+      }
     }
   };
 
@@ -80,8 +119,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
             <ShieldCheck className="w-7 h-7" />
           </div>
           <div>
-            <h2 className="text-xl font-black text-white">Administrator Gateway</h2>
-            <p className="text-xs text-slate-400 font-medium mt-0.5">Please enter your credentials.</p>
+            <h2 className="text-xl font-black text-white">Owner Command Gateway</h2>
+            <p className="text-xs text-slate-400 font-medium mt-0.5">Passwordless Google Account Verification</p>
           </div>
         </div>
 
@@ -92,74 +131,35 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({ isOpen, onClos
           </div>
         )}
 
-        {showForgotMsg && (
-          <div className="p-3 mb-4 rounded-xl bg-sky-950/60 border border-sky-800/80 text-sky-300 text-xs">
-            Password reset link will be sent to verified administrator emails. Contact system security lead if required.
-          </div>
-        )}
-
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5">Username or Email Address</label>
-            <div className="relative">
-              <Mail className="w-4 h-4 absolute left-3.5 top-3 text-slate-500" />
-              <input
-                type="text"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="yourmail@domain.com"
-                className="w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500 font-sans"
-                autoComplete="off"
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-bold text-slate-300">Password</label>
-              <button
-                type="button"
-                onClick={() => setShowForgotMsg(true)}
-                className="text-[11px] text-amber-400 hover:underline font-semibold"
-              >
-                Forgot Password?
-              </button>
-            </div>
-            <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3.5 top-3 text-slate-500" />
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••••••"
-                className="w-full pl-10 pr-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500 font-sans"
-                autoComplete="current-password"
-                required
-              />
-            </div>
+        <div className="space-y-4">
+          <div className="p-4 rounded-2xl bg-slate-950/80 border border-slate-800 text-xs text-slate-300 leading-relaxed">
+            No password or PIN required. Continue with your verified Google account to open the SAARTHI Command Center immediately.
           </div>
 
           <button
-            type="submit"
+            type="button"
+            onClick={() => void handleGoogleOwnerSignIn()}
             disabled={isLoading}
-            className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-950/40 border border-amber-400/30 disabled:opacity-50 mt-2"
+            className="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition-all shadow-lg shadow-amber-950/40 border border-amber-400/30 disabled:opacity-50"
           >
             {isLoading ? (
-              <span>Authenticating Credentials...</span>
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Verifying Owner Session...</span>
+              </>
             ) : (
               <>
-                <KeyRound className="w-4 h-4" />
-                <span>Sign In to Admin Portal</span>
+                <Chrome className="w-4 h-4" />
+                <span>Continue with Google (Owner Access)</span>
                 <ArrowRight className="w-4 h-4 ml-1" />
               </>
             )}
           </button>
-        </form>
+        </div>
 
         <div className="mt-5 pt-4 border-t border-slate-800 text-center">
           <p className="text-[11px] text-slate-500 font-mono">
-            SAARTHI Admin Gateway • Secure End-to-End Encrypted Access
+            SAARTHI Gateway • Passwordless Cryptographic Verification
           </p>
         </div>
       </div>

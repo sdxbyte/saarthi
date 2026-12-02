@@ -8,6 +8,7 @@ import {
   Coins,
   Calculator,
   Lock,
+  Clock,
   Car,
   Building,
   Briefcase,
@@ -96,21 +97,21 @@ export const BENTO_GRID_CONFIG: Record<string, BentoSpanConfig> = {
     },
     features: ['FY 2083/84 Brackets', 'SSF / CIT Deductions', 'PDF Tax Ledger', 'Dual Language'],
   },
-  'secure-vault': {
+  'expiry-tracker': {
     span: '2x1',
     colSpan: 'sm:col-span-2 lg:col-span-2',
     rowSpan: 'row-span-1',
     accentGlow: 'from-purple-500/20 via-purple-950/10 to-transparent',
     badgeText: 'BENTO 2x1',
     borderHover: 'hover:border-purple-500/60',
-    highlightText: 'CITIZEN VAULT AES-256',
+    highlightText: 'ZERO DOCUMENT STORAGE',
     metricPreview: {
-      label: 'Local Encrypted Vault',
-      value: 'AES-256 GCM',
-      subtext: 'Citizenship, Passport, NID & Driving License',
+      label: 'Expiry Tracker & Alerts',
+      value: 'AD & BS Reminders',
+      subtext: 'Track renewals with your own notes — no documents stored',
       trend: 'neutral',
     },
-    features: ['Biometric QR Check', 'Nagrik App Sync', 'Encrypted Offline Store', 'Zero Knowledge'],
+    features: ['Free-Form Details', 'Dual AD/BS Dates', 'Offline IndexedDB', 'Cloud Sync'],
   },
   'bluebook-tax': {
     span: '2x1',
@@ -363,21 +364,21 @@ export const BENTO_GRID_CONFIG: Record<string, BentoSpanConfig> = {
     },
     features: ['FY 2083/84 Brackets', 'SSF / CIT Deductions', 'PDF Tax Ledger', 'Dual Language'],
   },
-  'vault': {
+  'expiry': {
     span: '2x1',
     colSpan: 'sm:col-span-2 lg:col-span-2',
     rowSpan: 'row-span-1',
     accentGlow: 'from-purple-500/20 via-purple-950/10 to-transparent',
     badgeText: 'BENTO 2x1',
     borderHover: 'hover:border-purple-500/60',
-    highlightText: 'CITIZEN VAULT AES-256',
+    highlightText: 'ZERO DOCUMENT STORAGE',
     metricPreview: {
-      label: 'Local Encrypted Vault',
-      value: 'AES-256 GCM',
-      subtext: 'Citizenship, Passport, NID & Driving License',
+      label: 'Expiry Tracker & Alerts',
+      value: 'AD & BS Reminders',
+      subtext: 'Track renewals with your own notes — no documents stored',
       trend: 'neutral',
     },
-    features: ['Biometric QR Check', 'Nagrik App Sync', 'Encrypted Offline Store', 'Zero Knowledge'],
+    features: ['Free-Form Details', 'Dual AD/BS Dates', 'Offline IndexedDB', 'Cloud Sync'],
   },
   'bluebook': {
     span: '2x1',
@@ -518,6 +519,8 @@ function renderModuleIcon(iconName: string, className = 'w-5 h-5') {
       return <Calculator className={className} />;
     case 'Lock':
       return <Lock className={className} />;
+    case 'Clock':
+      return <Clock className={className} />;
     case 'Car':
       return <Car className={className} />;
     case 'Building':
@@ -555,7 +558,7 @@ export const ModuleGrid: React.FC<ModuleGridProps> = React.memo(({ currentLang, 
     { labelEn: 'All Services', labelNp: 'सबै सेवाहरू', value: 'All' },
     { labelEn: 'Finance & Capital', labelNp: 'वित्त तथा सेयर', value: 'finance' },
     { labelEn: 'Government & Civic', labelNp: 'सरकारी तथा कानुन', value: 'government' },
-    { labelEn: 'Identity & Vault', labelNp: 'नागरिकता र कागजात', value: 'documents' },
+    { labelEn: 'Expiry & Vehicles', labelNp: 'म्याद र यातायात', value: 'documents' },
     { labelEn: 'Employment & PSC', labelNp: 'रोजगार र लोक सेवा', value: 'employment' },
     { labelEn: 'Banking & Forex', labelNp: 'बैंक र विदेशी मुद्रा', value: 'banking' },
     { labelEn: 'Daily Utilities', labelNp: 'दैनिक सेवा र सजिलो', value: 'utilities' },
@@ -595,7 +598,7 @@ export const ModuleGrid: React.FC<ModuleGridProps> = React.memo(({ currentLang, 
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
               {currentLang === 'ne'
-                ? 'सरकारी सेवा, नेप्से सेयर बजार, कर, डिजिटल भल्ट र दैनिक औजारहरू'
+                ? 'सरकारी सेवा, नेप्से सेयर बजार, कर, म्याद ट्र्याकर र दैनिक औजारहरू'
                 : 'Unified civic services, verified financial feeds, and everyday utilities'}
             </p>
           </div>
@@ -620,8 +623,8 @@ export const ModuleGrid: React.FC<ModuleGridProps> = React.memo(({ currentLang, 
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={
               currentLang === 'ne'
-                ? 'सेवा वा औजार खोज्नुहोस् (उदा: नेप्से, कर, ब्लुबुक, लोक सेवा, सजिलो, राहदानी)...'
-                : 'Search civic services or tools (e.g. NEPSE, Tax, Bluebook, Lok Sewa, Sajilo, Vault)...'
+                ? 'सेवा वा औजार खोज्नुहोस् (उदा: नेप्से, कर, ब्लुबुक, लोक सेवा, सजिलो, म्याद रिमाइन्डर)...'
+                : 'Search civic services or tools (e.g. NEPSE, Tax, Bluebook, Lok Sewa, Sajilo, Expiry)...'
             }
             className={`w-full border rounded-xl pl-10 pr-4 py-2.5 text-xs sm:text-sm outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500/50 transition-all ${
               isDark

@@ -55,7 +55,7 @@ export const RELEASE_HISTORY_CATALOG: ReleaseNoteItem[] = [
     title: 'SAARTHI v1.0.0 — Unified Web, PWA & Native Android App Release',
     whatsNew: [
       'App-First Native Android APK Experience: Material 3 TopAppBar with sub-screen Back navigation, Android hardware back-stack support, status/navigation bar theme sync, tactile haptics, and distraction-free native shell layout',
-      'APK Mobile Home Launcher: Kathmandu greeting & live dual-date clock, thumb-first search bar, swipeable NRB/Gold/NEPSE/Fuel market strip, 12-tile quick services grid, 1-tap Live Nepali FM Radio player, and Offline Vault card',
+      'APK Mobile Home Launcher: Kathmandu greeting & live dual-date clock, thumb-first search bar, swipeable NRB/Gold/NEPSE/Fuel market strip, 12-tile quick services grid, 1-tap Live Nepali FM Radio player, and Expiry Tracker card',
       'Background Pre-Downloaded APK Updater: Automatically downloads releases in the background, validates package ID and signing key parity, prompts 1-tap Install Downloaded Update, and resumes installer after Android permission grant',
       'Unified Account & Cross-Device Sync: Firebase Auth + Cloud Firestore backed by resilient offline-first IndexedDB outbox with 3-way conflict resolution and remote device session management',
       'Authentic Nepal Live Data Suites: Verified NRB Forex (160+ world currencies), NEPSE & CDSC IPO tools, Kalimati wholesale rates, FENEGOSIDA Gold/Silver, NOC fuel tariffs, IRD tax & Bluebook calculators, and DoTM services',

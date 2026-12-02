@@ -394,7 +394,6 @@ export const BackupManagementView: React.FC<BackupManagementViewProps> = ({
         if (data.credentials.repoName) setRepoName(data.credentials.repoName);
         if (data.credentials.repoUrl) setGithubRepoUrl(data.credentials.repoUrl);
         if (data.credentials.branch) setGithubBranch(data.credentials.branch);
-        if (!data.credentials.connected) setShowCredentialForm(true);
       }
     } catch (err) {
       console.warn('Could not fetch GitHub credential status:', err);
@@ -755,7 +754,7 @@ export const BackupManagementView: React.FC<BackupManagementViewProps> = ({
           </div>
         )}
 
-        {(showCredentialForm || !credentialStatus?.connected) && (
+        {showCredentialForm && (
           <div className="space-y-3 pt-2 bg-slate-950 p-4 rounded-2xl border border-slate-800">
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 space-y-1">
               <div className="flex items-center justify-between font-bold">

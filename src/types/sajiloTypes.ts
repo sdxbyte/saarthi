@@ -35,10 +35,10 @@ export type KeeperCategory =
   | 'passport'
   | 'bluebook'
   | 'license'
-  | 'citizenship'
-  | 'voter_id'
   | 'insurance'
   | 'bill'
+  | 'subscription'
+  | 'warranty'
   | 'custom';
 
 export type KeeperStatus = 'safe' | 'expiring_soon' | 'urgent' | 'expired';
@@ -47,7 +47,6 @@ export interface KeeperItem {
   id: string;
   title: string;
   category: KeeperCategory;
-  documentNumber?: string;
   expiryDateAd: string; // YYYY-MM-DD
   expiryDateBs?: string;
   remindDaysBefore: number;

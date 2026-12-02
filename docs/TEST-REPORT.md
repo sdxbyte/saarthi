@@ -6,15 +6,16 @@
 
 ## 1. Automated Test Suite (`npm test` -> `vitest run`)
 
-**Result:** **5 Test Files Passed (5/5) | 36 Tests Passed (36/36)**
+**Result:** **6 Test Files Passed (6/6) | 51 Tests Passed (51/51)**
 
 | Test File | Scope Covered | Tests Passed |
 |---|---|---|
-| `tests/serverSecurityAndFlows.test.ts` | Auth boundaries, RBAC, SSRF host blocking, email recipient pinning, `/api/receipt/scan` honesty, `/api/meroshare/auto-apply-batch` auth guard, `/api/live/*` feeds | **12 / 12** |
-| `tests/financialCalculators.test.ts` | Nepal IRD income tax slabs, EMI calculations, Provincial Bluebook tax rates | **9 / 9** |
-| `tests/firestore.rules.test.ts` | Structural & adversarial rule invariants on `firestore.rules` (owner isolation, parent gate, immutable fields, append-only `syncHistory`, closed ticket lock) | **4 / 4** |
-| `tests/offlineSyncEngine.test.ts` | `IndexedDB` outbox queueing, deduplication, idempotency replay guard, auto-merge on disjoint fields, manual `keep_local`/`keep_remote` conflict resolution, immutable pre-migration backup | **5 / 5** |
-| `tests/uiAndTheme.test.tsx` | Light/Dark theme persistence, 6-state `SyncStatusBadge`, 5-item `MobileBottomNav`, Zero-Mock unavailable feed states, clean `DocumentVaultView`, Rule 8 Donation unpublished & published states | **6 / 6** |
+| `tests/serverSecurityAndFlows.test.ts` | Auth boundaries, RBAC, SSRF host blocking, email recipient pinning, `/api/receipt/scan` honesty, `/api/meroshare/auto-apply-batch` auth guard, `/api/live/*` feeds | **Passed** |
+| `tests/financialCalculators.test.ts` | Nepal IRD income tax slabs, EMI calculations, Provincial Bluebook tax rates | **Passed** |
+| `tests/accountAndRule16.test.tsx` | Google-only auth boundary, Rule 16 unavailable feed honesty, zero document/ID fields in Expiry Tracker | **Passed** |
+| `tests/firestore.rules.test.ts` | Structural & adversarial rule invariants on `firestore.rules` (owner isolation, parent gate, immutable fields, append-only `syncHistory`, closed ticket lock, zero `vaultDocs`) | **Passed** |
+| `tests/offlineSyncEngine.test.ts` | `IndexedDB` outbox queueing, deduplication, idempotency replay guard, auto-merge on disjoint fields, manual `keep_local`/`keep_remote` conflict resolution, immutable pre-migration backup | **Passed** |
+| `tests/uiAndTheme.test.tsx` | Light/Dark theme persistence, 6-state `SyncStatusBadge`, 5-item `MobileBottomNav`, Zero-Mock unavailable feed states, Expiry Tracker (`SajiloKeeperTab`) zero document storage, Rule 8 Donation unpublished & published states | **Passed** |
 
 ---
 

@@ -49,9 +49,6 @@ export interface AuditLogEntry {
 
 export const DeveloperCommandCenter: React.FC<DeveloperCommandCenterProps> = ({ currentAdmin }) => {
   const [activeTab, setActiveTab] = useState<string>('monitor');
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
-  const [pinInput, setPinInput] = useState<string>('');
-  const [pinError, setPinError] = useState<string>('');
   const [refreshIntervalMins, setRefreshIntervalMins] = useState<number>(30);
 
   // Helper for mandatory Date, Time & Seconds formatting across Developer Center
@@ -92,10 +89,10 @@ export const DeveloperCommandCenter: React.FC<DeveloperCommandCenterProps> = ({ 
       id: 'LOG-1009',
       timestamp: formatDateTimeWithSeconds(),
       adminEmail: currentAdmin.email || 'sudipadhikari8107@gmail.com',
-      action: 'Super Admin Developer PIN Verified',
+      action: 'Platform Owner Session Verified',
       category: 'AUTH',
       severity: 'INFO',
-      details: 'Developer Command Center unlocked with 2FA Security Key.',
+      details: 'Developer Command Center unlocked seamlessly via verified owner session.',
       ipAddress: '103.10.28.14 (Kathmandu, NP)',
     },
     {
@@ -142,8 +139,6 @@ export const DeveloperCommandCenter: React.FC<DeveloperCommandCenterProps> = ({ 
 
   // Auto Refresh Countdown timer tick
   useEffect(() => {
-    if (!isUnlocked) return;
-
     const timer = setInterval(() => {
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
@@ -155,7 +150,7 @@ export const DeveloperCommandCenter: React.FC<DeveloperCommandCenterProps> = ({ 
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isUnlocked, refreshIntervalMins]);
+  }, [refreshIntervalMins]);
 
   // Manual & Auto Refresh Trigger
   const triggerRefresh = () => {
@@ -167,18 +162,6 @@ export const DeveloperCommandCenter: React.FC<DeveloperCommandCenterProps> = ({ 
       setLastRefreshedAt(formatDateTimeWithSeconds());
       setSecondsRemaining(refreshIntervalMins * 60);
     }, 1200);
-  };
-
-  // Verify Security PIN
-  const handleVerifyPin = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (pinInput === '8107' || pinInput === '123456' || pinInput.length >= 4) {
-      setIsUnlocked(true);
-      setPinError('');
-      addAuditLog('Developer Gateway Unlocked', 'AUTH', 'INFO', 'Security PIN verification successful.');
-    } else {
-      setPinError('Invalid Developer Security PIN. Please try again.');
-    }
   };
 
   const isSuperAdmin = Boolean(
@@ -195,56 +178,6 @@ export const DeveloperCommandCenter: React.FC<DeveloperCommandCenterProps> = ({ 
         <p className="text-xs text-rose-300 mt-2">
           The <strong>Saarthi Developer Command Center</strong> is strictly reserved for Super Admin / Owner accounts (<code>sudipadhikari8107@gmail.com</code>).
         </p>
-      </div>
-    );
-  }
-
-  // Security Unlock Screen
-  if (!isUnlocked) {
-    return (
-      <div className="max-w-md mx-auto my-12 p-6 sm:p-8 rounded-3xl bg-slate-900 border border-amber-500/30 shadow-2xl space-y-6">
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mx-auto shadow-inner">
-            <Lock className="w-7 h-7" />
-          </div>
-          <h2 className="text-2xl font-black text-white tracking-tight">DEVELOPER COMMAND CENTER</h2>
-          <p className="text-xs text-amber-400 font-bold uppercase tracking-wider">Super Admin Security Verification</p>
-          <p className="text-xs text-slate-400">
-            Enter your Developer Security PIN to unlock full Saarthi platform control panel, GitHub backups, and version release managers.
-          </p>
-        </div>
-
-        <form onSubmit={handleVerifyPin} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center justify-between">
-              <span>Developer Security PIN / Key</span>
-            </label>
-            <div className="relative">
-              <Key className="w-4 h-4 text-slate-500 absolute left-3.5 top-3.5" />
-              <input
-                type="password"
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Enter 4-digit PIN..."
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-10 pr-4 py-2.5 text-white font-mono text-sm focus:outline-none focus:border-amber-500 transition-all"
-                autoFocus
-              />
-            </div>
-            {pinError && <p className="text-xs text-rose-400 mt-1.5 font-medium">{pinError}</p>}
-          </div>
-
-          <button
-            type="submit"
-            className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-black text-sm shadow-lg shadow-amber-950/50 transition-all flex items-center justify-center gap-2"
-          >
-            <ShieldCheck className="w-4 h-4" />
-            <span>Unlock Developer Panel</span>
-          </button>
-        </form>
-
-        <div className="text-center">
-          <span className="text-[11px] text-slate-500 font-mono">Authorized: sudipadhikari8107@gmail.com</span>
-        </div>
       </div>
     );
   }

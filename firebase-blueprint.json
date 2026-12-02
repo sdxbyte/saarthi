@@ -25,10 +25,6 @@
           "type": "string",
           "maxLength": 32
         },
-        "nagarikId": {
-          "type": "string",
-          "maxLength": 64
-        },
         "photoUrl": {
           "type": "string",
           "maxLength": 512
@@ -66,43 +62,15 @@
       },
       "required": ["ownerId", "email", "displayName", "role", "preferredTheme", "preferredLang", "version", "createdAt", "updatedAt"]
     },
-    "VaultDocumentRecord": {
-      "title": "VaultDocumentRecord",
-      "description": "Personal citizen document metadata synchronized across Website, PWA, and Android APK.",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
-        "documentType": {
-          "type": "string",
-          "enum": ["Citizenship", "Passport", "Driving License", "Bluebook", "PAN Card", "Academic", "Other"]
-        },
-        "docNumber": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "issueDate": { "type": "string", "maxLength": 32 },
-        "expiryDate": { "type": "string", "maxLength": 32 },
-        "issuer": { "type": "string", "maxLength": 160 },
-        "notes": { "type": "string", "maxLength": 1000 },
-        "version": { "type": "integer" },
-        "deviceId": { "type": "string", "minLength": 1, "maxLength": 64 },
-        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "deleted": { "type": "boolean" },
-        "clientUpdatedAt": { "type": "string", "maxLength": 64 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["id", "ownerId", "title", "documentType", "docNumber", "issueDate", "issuer", "version", "deviceId", "idempotencyKey", "deleted", "createdAt", "updatedAt"]
-    },
     "KeeperItemRecord": {
       "title": "KeeperItemRecord",
-      "description": "Sajilo document renewal and bill deadline reminder synced across devices.",
+      "description": "Sajilo expiry reminder tracked with user-provided details across devices (no documents stored).",
       "type": "object",
       "properties": {
         "id": { "type": "string", "minLength": 1, "maxLength": 128 },
         "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "title": { "type": "string", "minLength": 1, "maxLength": 160 },
         "category": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "documentNumber": { "type": "string", "maxLength": 80 },
         "expiryDateAd": { "type": "string", "maxLength": 32 },
         "expiryDateBs": { "type": "string", "maxLength": 32 },
         "remindDaysBefore": { "type": "integer" },
@@ -228,13 +196,9 @@
       "schema": { "$ref": "#/entities/UserProfileDoc" },
       "description": "Private owner-only citizen account profile and synced preferences."
     },
-    "/users/{userId}/vaultDocs/{docId}": {
-      "schema": { "$ref": "#/entities/VaultDocumentRecord" },
-      "description": "Citizen digital vault document entries synced across Web, PWA, and Android."
-    },
     "/users/{userId}/keeperItems/{itemId}": {
       "schema": { "$ref": "#/entities/KeeperItemRecord" },
-      "description": "Sajilo expiry reminders and bill alerts synced across devices."
+      "description": "Sajilo expiry tracking reminders and renewal alerts synced across devices (no documents stored)."
     },
     "/users/{userId}/savedItems/{itemId}": {
       "schema": { "$ref": "#/entities/SavedItemRecord" },

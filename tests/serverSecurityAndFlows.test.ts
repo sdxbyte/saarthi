@@ -1,25 +1,60 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { app } from '../src/serverApp';
+import { app, setFirebaseTokenVerifierForTest } from '../src/serverApp';
 
-const TEST_ADMIN_PASS = 'SaarthiSecAudit!2026#99';
+const VALID_OWNER_FIREBASE_TOKEN = 'header.owner-firebase-token.sig';
+const OTHER_USER_FIREBASE_TOKEN = 'header.citizen-firebase-token.sig';
+const UNVERIFIED_OWNER_TOKEN = 'header.unverified-owner-token.sig';
 
-describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () => {
+describe('SAARTHI Security Controls & Core API Flows (OWASP + Passwordless Owner Auth)', () => {
   beforeAll(() => {
-    process.env.ADMIN_USERNAME = 's.adhikari';
-    process.env.ADMIN_NOTIFICATION_EMAIL = 'sudipadhikari8107@gmail.com';
-    process.env.ADMIN_PASSWORD = TEST_ADMIN_PASS;
+    setFirebaseTokenVerifierForTest(async (token) => {
+      if (token === VALID_OWNER_FIREBASE_TOKEN) {
+        return {
+          uid: 'owner-uid-01',
+          email: 'sudipadhikari8107@gmail.com',
+          emailVerified: true,
+          name: 'Sudip Adhikari',
+        };
+      }
+      if (token === OTHER_USER_FIREBASE_TOKEN) {
+        return {
+          uid: 'citizen-uid-99',
+          email: 'citizen.user@example.com',
+          emailVerified: true,
+          name: 'Citizen User',
+        };
+      }
+      if (token === UNVERIFIED_OWNER_TOKEN) {
+        return {
+          uid: 'owner-unverified-02',
+          email: 'sudipadhikari8107@gmail.com',
+          emailVerified: false,
+          name: 'Unverified User',
+        };
+      }
+      return null;
+    });
+  });
+
+  afterAll(() => {
+    setFirebaseTokenVerifierForTest(null);
   });
 
   describe('1. Security Headers & Protected Path Hardening', () => {
-    it('sets Helmet CSP, Referrer-Policy, Permissions-Policy, and nosniff headers', async () => {
+    it('sets Helmet COOP, CSP for Google Sign-In, Referrer-Policy, Permissions-Policy, and nosniff headers', async () => {
       const res = await request(app).get('/api/health');
       expect(res.status).toBe(200);
+      expect(res.body.standaloneZeroAi).toBe(true);
+      expect(res.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
       expect(res.headers['x-content-type-options']).toBe('nosniff');
       expect(res.headers['referrer-policy']).toBe('strict-origin-when-cross-origin');
       expect(res.headers['permissions-policy']).toContain('microphone=()');
       expect(res.headers['content-security-policy']).toContain("object-src 'none'");
       expect(res.headers['content-security-policy']).toContain("base-uri 'self'");
+      expect(res.headers['content-security-policy']).toContain('https://accounts.google.com');
+      expect(res.headers['content-security-policy']).toContain('https://apis.google.com');
+      expect(res.headers['content-security-policy']).toContain('friendly-canto-3ds98.firebaseapp.com');
     });
 
     it('blocks path traversal and sensitive internal files with 403', async () => {
@@ -33,29 +68,17 @@ describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () =
       expect(r3.status).toBe(403);
     });
 
-    it('serves Android Digital Asset Links cleanly at /.well-known/assetlinks.json', async () => {
-      const prevSha = process.env.ANDROID_PLAY_SIGNING_SHA256;
-      process.env.ANDROID_PLAY_SIGNING_SHA256 =
-        'AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99';
-
+    it('serves Android Digital Asset Links cleanly at /.well-known/assetlinks.json without env dependencies', async () => {
       const res = await request(app).get('/.well-known/assetlinks.json');
       expect(res.status).toBe(200);
       expect(res.headers['content-type']).toContain('application/json');
       expect(Array.isArray(res.body)).toBe(true);
       expect(res.body[0]?.target?.package_name).toBe('com.sdxbyte.saarthi');
-      expect(res.body[0]?.target?.sha256_cert_fingerprints).toContain(
-        process.env.ANDROID_PLAY_SIGNING_SHA256
-      );
-
-      if (prevSha === undefined) {
-        delete process.env.ANDROID_PLAY_SIGNING_SHA256;
-      } else {
-        process.env.ANDROID_PLAY_SIGNING_SHA256 = prevSha;
-      }
+      expect(Array.isArray(res.body[0]?.target?.sha256_cert_fingerprints)).toBe(true);
     });
   });
 
-  describe('2. Server-Side Admin Authentication & Cookie Security', () => {
+  describe('2. Passwordless Firebase Google Owner Authentication & Cookie Security', () => {
     it('rejects unauthenticated access and forged local_token_* headers on protected routes', async () => {
       const r1 = await request(app).get('/api/support/tickets');
       expect(r1.status).toBe(401);
@@ -72,18 +95,45 @@ describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () =
       expect(forged.status).toBe(401);
     });
 
-    it('authenticates with valid credentials, issues HttpOnly SameSite=Lax cookie, and invalidates on logout', async () => {
-      const badLogin = await request(app)
+    it('rejects non-owner and unverified accounts with 403 and invalid tokens with 401', async () => {
+      const missingRes = await request(app)
         .post('/api/admin/login')
         .set('X-Forwarded-For', '203.0.113.10')
-        .send({ username: 's.adhikari', password: 'wrongpassword' });
-      expect(badLogin.status).toBe(401);
+        .send({});
+      expect(missingRes.status).toBe(401);
+
+      const invalidRes = await request(app)
+        .post('/api/admin/login')
+        .set('X-Forwarded-For', '203.0.113.12')
+        .send({ idToken: 'invalid.token.value' });
+      expect(invalidRes.status).toBe(401);
+
+      const citizenRes = await request(app)
+        .post('/api/admin/login')
+        .set('X-Forwarded-For', '203.0.113.13')
+        .send({ idToken: OTHER_USER_FIREBASE_TOKEN });
+      expect(citizenRes.status).toBe(403);
+
+      const unverifiedRes = await request(app)
+        .post('/api/admin/login')
+        .set('X-Forwarded-For', '203.0.113.14')
+        .send({ idToken: UNVERIFIED_OWNER_TOKEN });
+      expect(unverifiedRes.status).toBe(403);
+    });
+
+    it('authenticates verified owner Firebase token passwordlessly, issues HttpOnly SameSite=Lax cookie, and supports Bearer token', async () => {
+      const directBearer = await request(app)
+        .get('/api/admin/verify-session')
+        .set('Authorization', `Bearer ${VALID_OWNER_FIREBASE_TOKEN}`);
+      expect(directBearer.status).toBe(200);
+      expect(directBearer.body.valid).toBe(true);
+      expect(directBearer.body.userProfile.email).toBe('sudipadhikari8107@gmail.com');
 
       const agent = request.agent(app);
       const loginRes = await agent
         .post('/api/admin/login')
         .set('X-Forwarded-For', '203.0.113.11')
-        .send({ username: 's.adhikari', password: TEST_ADMIN_PASS });
+        .send({ idToken: VALID_OWNER_FIREBASE_TOKEN });
 
       expect(loginRes.status).toBe(200);
       expect(loginRes.body.success).toBe(true);
@@ -125,7 +175,7 @@ describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () =
       expect(res.body.success).toBe(false);
     });
 
-    it('creates BUG and ACCOUNT_DELETION tickets in persistent store and allows admin status updates', async () => {
+    it('creates BUG and ACCOUNT_DELETION tickets in persistent store and allows owner status updates', async () => {
       const bugRes = await request(app)
         .post('/api/support/tickets')
         .set('X-Forwarded-For', '203.0.113.21')
@@ -154,25 +204,22 @@ describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () =
           category: 'ACCOUNT_DELETION',
           priority: 'HIGH',
           subject: 'Play Store Account & Data Deletion Request',
-          message: 'Please permanently delete my profile and local vault metadata for sita.test@example.com.',
+          message: 'Please permanently delete my profile and local expiry reminder metadata for sita.test@example.com.',
         });
 
       expect(delRes.status).toBe(201);
       expect(delRes.body.ticket.category).toBe('ACCOUNT_DELETION');
 
-      const agent = request.agent(app);
-      await agent
-        .post('/api/admin/login')
-        .set('X-Forwarded-For', '203.0.113.23')
-        .send({ username: 's.adhikari', password: TEST_ADMIN_PASS });
-
-      const listRes = await agent.get('/api/support/tickets');
+      const listRes = await request(app)
+        .get('/api/support/tickets')
+        .set('Authorization', `Bearer ${VALID_OWNER_FIREBASE_TOKEN}`);
       expect(listRes.status).toBe(200);
       const found = listRes.body.tickets.find((t: any) => t.id === bugRes.body.ticket.id);
       expect(found).toBeTruthy();
 
-      const patchRes = await agent
+      const patchRes = await request(app)
         .patch(`/api/support/tickets/${bugRes.body.ticket.id}`)
+        .set('Authorization', `Bearer ${VALID_OWNER_FIREBASE_TOKEN}`)
         .send({ status: 'RESOLVED', adminReply: 'Fixed in v1.0.0.' });
       expect(patchRes.status).toBe(200);
       expect(patchRes.body.ticket.status).toBe('RESOLVED');
@@ -274,6 +321,13 @@ describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () =
         .set('Authorization', 'Bearer malformed.jwt.token');
       expect(badRes.status).toBe(401);
       expect(badRes.body.authenticated).toBe(false);
+
+      const validRes = await request(app)
+        .get('/api/auth/session-verify')
+        .set('Authorization', `Bearer ${OTHER_USER_FIREBASE_TOKEN}`);
+      expect(validRes.status).toBe(200);
+      expect(validRes.body.authenticated).toBe(true);
+      expect(validRes.body.email).toBe('citizen.user@example.com');
     });
 
     it('returns live dynamic Bikram Sambat calendar month data at /api/calendar/month', async () => {
@@ -284,6 +338,28 @@ describe('SAARTHI Security Controls & Core API Flows (OWASP + Play Store)', () =
       expect(res.body.data).toBeTruthy();
       expect(Array.isArray(res.body.data.days)).toBe(true);
       expect(res.body.data.days.length).toBeGreaterThanOrEqual(28);
+    });
+
+    it('runs notice analysis and receipt parsing deterministically with zero AI credit dependency', async () => {
+      const noticeRes = await request(app)
+        .post('/api/government/analyze-notice')
+        .send({
+          title: 'Tax Return Filing Extension Notice',
+          issuingBody: 'Inland Revenue Department',
+          language: 'en',
+        });
+      expect(noticeRes.status).toBe(200);
+      expect(noticeRes.body.result).toContain('Tax Return Filing Extension Notice');
+
+      const receiptRes = await request(app)
+        .post('/api/receipt/scan')
+        .send({
+          rawText: 'Merchant: Patan Mart\nDate: 2026-08-05\nMilk 1L - 120\nVAT: 15',
+        });
+      expect(receiptRes.status).toBe(200);
+      expect(receiptRes.body.success).toBe(true);
+      expect(receiptRes.body.receipt.merchantName).toBe('Patan Mart');
+      expect(receiptRes.body.receipt.totalAmount).toBe(135);
     });
   });
 });

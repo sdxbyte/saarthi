@@ -6,7 +6,6 @@ import net from 'net';
 import dns from 'dns/promises';
 import crypto from 'crypto';
 import { execSync } from 'child_process';
-import dotenv from 'dotenv';
 import nodemailer from 'nodemailer';
 import NepaliDate from 'nepali-date-converter';
 import helmet from 'helmet';
@@ -102,11 +101,16 @@ import { dataEngine } from './services/dataEngine';
 import { runAllFailureSimulationTests } from './services/failureTestRunner';
 import { allSiteHubSyncEngine } from './services/allSiteHubSyncService';
 
-dotenv.config({ override: true });
-
 export const app = express();
 
-const isProd = process.env.NODE_ENV === 'production';
+const isProd =
+  fs.existsSync('/var/task') ||
+  process.argv.some((a) => a.endsWith('.cjs')) ||
+  !fs.existsSync(path.join(process.cwd(), 'src', 'App.tsx'));
+
+const isVitestRuntime = (): boolean =>
+  typeof (globalThis as any).__vitest_worker__ !== 'undefined' ||
+  process.argv.some((a) => a.includes('vitest'));
 
 app.set('trust proxy', 1);
 app.use(cookieParser());
@@ -154,18 +158,36 @@ app.use(
       useDefaults: true,
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: isProd ? ["'self'", "'unsafe-inline'"] : ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
-        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          ...(isProd ? [] : ["'unsafe-eval'"]),
+          'https://apis.google.com',
+          'https://accounts.google.com',
+          'https://www.gstatic.com',
+          'https://www.google.com',
+          'https://*.googleapis.com',
+        ],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', 'https://accounts.google.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
         connectSrc: ["'self'", 'https:', ...(isProd ? [] : ['ws:', 'wss:'])],
+        frameSrc: [
+          "'self'",
+          'https://accounts.google.com',
+          'https://friendly-canto-3ds98.firebaseapp.com',
+          'https://*.firebaseapp.com',
+          'https://*.google.com',
+          'https://www.gstatic.com',
+        ],
         mediaSrc: ["'self'", 'https:', 'blob:'],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
-        formAction: ["'self'"],
+        formAction: ["'self'", 'https://accounts.google.com'],
         frameAncestors: frameAncestorsDirective,
       },
     },
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
     crossOriginEmbedderPolicy: false,
     crossOriginResourcePolicy: { policy: 'cross-origin' },
   })
@@ -231,16 +253,6 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
           },
         },
       ];
-    }
-
-    const envSha = (process.env.ANDROID_PLAY_SIGNING_SHA256 || '').trim();
-    if (envSha && Array.isArray(payload) && payload[0]?.target) {
-      const existing: string[] = Array.isArray(payload[0].target.sha256_cert_fingerprints)
-        ? payload[0].target.sha256_cert_fingerprints
-        : [];
-      if (!existing.includes(envSha)) {
-        payload[0].target.sha256_cert_fingerprints = [envSha, ...existing];
-      }
     }
 
     res.setHeader('Content-Type', 'application/json');
@@ -370,20 +382,138 @@ function extractAdminToken(req: express.Request): string {
   return authHeader || tokenHeader || cookieToken;
 }
 
-function timingSafeCompare(a: string, b: string): boolean {
-  const hashA = crypto.createHash('sha256').update(a).digest();
-  const hashB = crypto.createHash('sha256').update(b).digest();
-  return crypto.timingSafeEqual(hashA, hashB);
+const OWNER_EMAIL = 'sudipadhikari8107@gmail.com';
+
+const OWNER_ADMIN_PROFILE: AdminSession['user'] = {
+  id: 'ADM-SUPER-01',
+  name: 'Super Admin Owner (S. Adhikari)',
+  email: OWNER_EMAIL,
+  role: 'Super Admin',
+  department: 'Platform Owner & Command Center',
+  permissions: [
+    'all_access',
+    'manage_roles',
+    'audit_logs',
+    'system_config',
+    'approve_documents',
+    'developer_command_center',
+  ],
+};
+
+export interface VerifiedFirebasePrincipal {
+  uid: string;
+  email: string | null;
+  emailVerified: boolean;
+  name: string | null;
 }
 
-// Middleware: Super Admin Session Authorization Verification
-const verifyAdminAuth = (req: express.Request, res: express.Response, next: express.NextFunction) => {
-  const token = extractAdminToken(req);
+type FirebaseTokenVerifierFn = (token: string) => Promise<VerifiedFirebasePrincipal | null>;
+let testFirebaseTokenVerifier: FirebaseTokenVerifierFn | null = null;
 
-  const adminUser = validateAdminSession(token);
-  if (adminUser) {
-    (req as any).adminUser = adminUser;
-    return next();
+export function setFirebaseTokenVerifierForTest(verifier: FirebaseTokenVerifierFn | null): void {
+  testFirebaseTokenVerifier = verifier;
+}
+
+let cachedFirebaseProjectId: string | null | undefined;
+let cachedFirebaseJwks: ReturnType<any> | null = null;
+
+function getFirebaseProjectId(): string | null {
+  if (cachedFirebaseProjectId !== undefined) return cachedFirebaseProjectId;
+  try {
+    const cfgPath = path.join(process.cwd(), 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
+      if (cfg?.projectId && cfg.projectId !== 'remixed-project-id') {
+        cachedFirebaseProjectId = cfg.projectId;
+        return cachedFirebaseProjectId;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  cachedFirebaseProjectId = null;
+  return null;
+}
+
+async function verifyFirebaseIdTokenInternal(token: string): Promise<VerifiedFirebasePrincipal | null> {
+  const cleanToken = token.replace(/^Bearer\s+/i, '').trim();
+  if (!cleanToken) return null;
+
+  if (testFirebaseTokenVerifier) {
+    return testFirebaseTokenVerifier(cleanToken);
+  }
+
+  const projectId = getFirebaseProjectId();
+  if (!projectId) return null;
+
+  try {
+    const { createRemoteJWKSet, jwtVerify } = await import('jose');
+    if (!cachedFirebaseJwks) {
+      cachedFirebaseJwks = createRemoteJWKSet(
+        new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
+      );
+    }
+    const { payload } = await jwtVerify(cleanToken, cachedFirebaseJwks, {
+      issuer: `https://securetoken.google.com/${projectId}`,
+      audience: projectId,
+    });
+    const uid = String(payload.sub || payload.user_id || '');
+    if (!uid) return null;
+    return {
+      uid,
+      email: typeof payload.email === 'string' ? payload.email : null,
+      emailVerified: Boolean(payload.email_verified),
+      name: typeof payload.name === 'string' ? payload.name : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function verifyOwnerFirebaseToken(
+  token: string
+): Promise<{ status: 'ok'; principal: VerifiedFirebasePrincipal } | { status: 'invalid' } | { status: 'forbidden'; email: string | null }> {
+  const principal = await verifyFirebaseIdTokenInternal(token);
+  if (!principal) {
+    return { status: 'invalid' };
+  }
+  const emailLower = (principal.email || '').trim().toLowerCase();
+  if (emailLower !== OWNER_EMAIL || !principal.emailVerified) {
+    return { status: 'forbidden', email: principal.email };
+  }
+  return { status: 'ok', principal };
+}
+
+async function resolveAuthenticatedAdmin(req: express.Request): Promise<AdminSession['user'] | null> {
+  const token = extractAdminToken(req);
+  if (!token) return null;
+
+  const sessionUser = validateAdminSession(token);
+  if (sessionUser) {
+    return sessionUser;
+  }
+
+  const cleanToken = token.replace(/^Bearer\s+/i, '').trim();
+  if (cleanToken.split('.').length === 3) {
+    const ownerCheck = await verifyOwnerFirebaseToken(cleanToken);
+    if (ownerCheck.status === 'ok') {
+      return OWNER_ADMIN_PROFILE;
+    }
+  }
+
+  return null;
+}
+
+// Middleware: Super Admin Passwordless Session & Owner Google Token Authorization
+const verifyAdminAuth = async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  try {
+    const adminUser = await resolveAuthenticatedAdmin(req);
+    if (adminUser) {
+      (req as any).adminUser = adminUser;
+      return next();
+    }
+  } catch {
+    // Fall through to 401
   }
 
   return res.status(401).json({
@@ -417,78 +547,68 @@ app.post('/api/sitehub/sync', verifyAdminAuth, async (req, res) => {
   }
 });
 
-// Admin Authentication Endpoints
+// Passwordless Owner Admin Authentication (Google Firebase ID Token)
 app.post('/api/admin/login', adminLoginLimiter, async (req, res) => {
   try {
-    const { username, password } = req.body || {};
-    if (!username || !password) {
-      return res.status(400).json({ success: false, message: 'Username/Email and Password are required.' });
-    }
+    const bodyToken = typeof req.body?.idToken === 'string' ? req.body.idToken.trim() : '';
+    const authHeader = req.headers.authorization || '';
+    const headerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const idToken = bodyToken || headerToken;
 
-    const cleanInput = String(username).trim().toLowerCase();
-    const adminUser = (process.env.ADMIN_USERNAME || 's.adhikari').toLowerCase();
-    const adminEmail = (process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com').toLowerCase();
-    const serverAdminPass = process.env.ADMIN_PASSWORD || process.env.SUPER_ADMIN_PASSWORD;
-
-    if (!serverAdminPass || serverAdminPass.trim().length < 6) {
-      return res.status(503).json({
+    if (!idToken) {
+      return res.status(401).json({
         success: false,
-        message: 'Server administrator authentication is not configured. Set ADMIN_PASSWORD in environment variables.',
+        message: 'Google Sign-In verification token is required.',
       });
     }
 
-    const isOwner =
-      cleanInput === adminUser ||
-      cleanInput === adminEmail ||
-      cleanInput === 's.adhikari' ||
-      cleanInput === 'sudipadhikari8107@gmail.com';
-    const isPasswordValid = typeof password === 'string' && timingSafeCompare(password, serverAdminPass);
-
-    if (!isOwner || !isPasswordValid) {
+    const ownerCheck = await verifyOwnerFirebaseToken(idToken);
+    if (ownerCheck.status === 'invalid') {
       recordAuditEvent(
         'FAILED_LOGIN',
-        `Rejected admin login attempt for ${cleanInput}`,
-        { username: cleanInput, ip: req.ip },
+        'Rejected invalid admin verification token',
+        { ip: req.ip },
         'SECURITY',
         undefined,
         'HIGH'
       );
       return res.status(401).json({
         success: false,
-        message: 'Invalid administrative credentials. Access Denied.',
+        message: 'Invalid or expired Google Sign-In verification token.',
       });
     }
 
-    const userProfile = {
-      id: 'ADM-SUPER-01',
-      name: 'Super Admin Owner (S. Adhikari)',
-      email: process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com',
-      role: 'Super Admin' as const,
-      department: 'Platform Owner & Command Center',
-      permissions: [
-        'all_access',
-        'manage_roles',
-        'audit_logs',
-        'system_config',
-        'approve_documents',
-        'developer_command_center',
-      ],
-    };
+    if (ownerCheck.status === 'forbidden') {
+      recordAuditEvent(
+        'FAILED_LOGIN',
+        `Rejected non-owner admin gateway attempt for ${ownerCheck.email || 'unknown'}`,
+        { email: ownerCheck.email, ip: req.ip },
+        'SECURITY',
+        undefined,
+        'HIGH'
+      );
+      return res.status(403).json({
+        success: false,
+        message: 'Access restricted to verified platform owner Google account.',
+      });
+    }
 
+    const userProfile = OWNER_ADMIN_PROFILE;
     const token = createAdminSession(userProfile);
+    const isSecureCookie = Boolean(req.secure || req.headers['x-forwarded-proto'] === 'https');
 
     res.cookie(ADMIN_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: isProd,
+      secure: isSecureCookie,
       maxAge: 24 * 60 * 60 * 1000,
       path: '/',
     });
 
     recordAuditEvent(
       'ADMIN_ACTION',
-      'Administrator logged into Command Center',
-      { username: cleanInput, ip: req.ip },
+      'Platform owner authenticated via passwordless Google Sign-In',
+      { email: userProfile.email, uid: ownerCheck.principal.uid, ip: req.ip },
       'ADMIN'
     );
 
@@ -496,17 +616,15 @@ app.post('/api/admin/login', adminLoginLimiter, async (req, res) => {
       success: true,
       token,
       userProfile,
-      message: 'Admin session authenticated successfully.',
+      message: 'Owner session authenticated successfully.',
     });
   } catch (err: any) {
     return res.status(500).json({ success: false, message: err.message });
   }
 });
 
-app.get('/api/admin/verify-session', (req, res) => {
-  const token = extractAdminToken(req);
-
-  const adminUser = validateAdminSession(token);
+app.get('/api/admin/verify-session', async (req, res) => {
+  const adminUser = await resolveAuthenticatedAdmin(req);
   if (adminUser) {
     return res.json({ valid: true, userProfile: adminUser });
   }
@@ -520,71 +638,35 @@ app.post('/api/admin/logout', (req, res) => {
   return res.json({ success: true, message: 'Session terminated.' });
 });
 
-// Firebase ID Token Verification Helper (dynamic ESM import of jose avoids CJS ERR_REQUIRE_ESM on Vercel)
-let cachedFirebaseProjectId: string | null | undefined;
-let cachedFirebaseJwks: ReturnType<any> | null = null;
-
-function getFirebaseProjectId(): string | null {
-  if (cachedFirebaseProjectId !== undefined) return cachedFirebaseProjectId;
-  try {
-    if (process.env.FIREBASE_PROJECT_ID) {
-      cachedFirebaseProjectId = process.env.FIREBASE_PROJECT_ID.trim();
-      return cachedFirebaseProjectId;
-    }
-    const cfgPath = path.join(process.cwd(), 'firebase-applet-config.json');
-    if (fs.existsSync(cfgPath)) {
-      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf-8'));
-      if (cfg?.projectId && cfg.projectId !== 'remixed-project-id') {
-        cachedFirebaseProjectId = cfg.projectId;
-        return cachedFirebaseProjectId;
-      }
-    }
-  } catch {
-    // ignore
-  }
-  cachedFirebaseProjectId = null;
-  return null;
-}
-
 app.get('/api/auth/session-verify', async (req, res) => {
   const authHeader = req.headers.authorization || '';
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
   if (!token) {
     return res.status(401).json({ authenticated: false, error: 'Missing Bearer Firebase ID token' });
   }
-  const projectId = getFirebaseProjectId();
-  if (!projectId) {
+  if (!getFirebaseProjectId() && !testFirebaseTokenVerifier) {
     return res.status(503).json({ authenticated: false, error: 'Firebase project configuration unavailable' });
   }
-  try {
-    const { createRemoteJWKSet, jwtVerify } = await import('jose');
-    if (!cachedFirebaseJwks) {
-      cachedFirebaseJwks = createRemoteJWKSet(
-        new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com')
-      );
-    }
-    const { payload } = await jwtVerify(token, cachedFirebaseJwks, {
-      issuer: `https://securetoken.google.com/${projectId}`,
-      audience: projectId,
-    });
-    const uid = String(payload.sub || payload.user_id || '');
-    if (!uid) {
-      return res.status(401).json({ authenticated: false, error: 'Invalid Firebase token subject' });
-    }
-    return res.json({
-      authenticated: true,
-      uid,
-      email: typeof payload.email === 'string' ? payload.email : null,
-      name: typeof payload.name === 'string' ? payload.name : null,
-    });
-  } catch {
+  const principal = await verifyFirebaseIdTokenInternal(token);
+  if (!principal) {
     return res.status(401).json({ authenticated: false, error: 'Invalid or expired Firebase ID token' });
   }
+  return res.json({
+    authenticated: true,
+    uid: principal.uid,
+    email: principal.email,
+    name: principal.name,
+  });
 });
 
 // Health Check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', service: 'SAARTHI Tech Backend', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'ok',
+    service: 'SAARTHI Tech Backend',
+    standaloneZeroAi: true,
+    timestamp: new Date().toISOString(),
+  });
 });
 
 let cachedApkReleaseMeta: { fetchedAt: number; data: any | null } = {
@@ -593,7 +675,7 @@ let cachedApkReleaseMeta: { fetchedAt: number; data: any | null } = {
 };
 
 async function getCachedLatestApkRelease(forceRefresh = false) {
-  if (process.env.VITEST) return null;
+  if (isVitestRuntime()) return null;
   const now = Date.now();
   if (!forceRefresh && cachedApkReleaseMeta.data && now - cachedApkReleaseMeta.fetchedAt < 20_000) {
     return cachedApkReleaseMeta.data;
@@ -1635,9 +1717,10 @@ app.post('/api/support/tickets', publicFormLimiter, async (req, res) => {
       category === 'ACCOUNT_DELETION' ? 'COMPLIANCE' : 'SUPPORT'
     );
 
-    const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com';
-    const fromName = process.env.EMAIL_FROM_NAME || 'SAARTHI Civic Services Portal';
-    const fromAddr = process.env.EMAIL_FROM_ADDRESS || 'no-reply@saarthi.dpdns.org';
+    const smtpCfg = loadSmtpConfig();
+    const adminEmail = smtpCfg.adminEmail || OWNER_EMAIL;
+    const fromName = smtpCfg.fromName || 'SAARTHI Civic Services Portal';
+    const fromAddr = smtpCfg.smtpUser || 'no-reply@saarthi.dpdns.org';
 
     const ticketHtml = `
       <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #1e293b; border-radius: 14px; padding: 24px; background-color: #0f172a; color: #f8fafc;">
@@ -1739,7 +1822,7 @@ app.post('/api/notifications/dispatch', publicFormLimiter, async (req, res) => {
   }
 
   try {
-    const isAdmin = !!validateAdminSession(extractAdminToken(req));
+    const isAdmin = Boolean(await resolveAuthenticatedAdmin(req));
     const {
       notificationId,
       eventType,
@@ -1750,10 +1833,11 @@ app.post('/api/notifications/dispatch', publicFormLimiter, async (req, res) => {
       triggeredBy = 'SAARTHI Core',
     } = req.body || {};
 
-    const defaultAdminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com';
+    const smtpCfg = loadSmtpConfig();
+    const defaultAdminEmail = smtpCfg.adminEmail || OWNER_EMAIL;
     const targetEmail = isAdmin && recipient ? sanitizeTextInput(recipient, 160) : defaultAdminEmail;
-    const fromName = process.env.EMAIL_FROM_NAME || 'SAARTHI Citizen Services Portal';
-    const fromAddr = process.env.EMAIL_FROM_ADDRESS || 'no-reply@saarthi.dpdns.org';
+    const fromName = smtpCfg.fromName || 'SAARTHI Citizen Services Portal';
+    const fromAddr = smtpCfg.smtpUser || 'no-reply@saarthi.dpdns.org';
 
     const bsDateStr = escapeHtml(dualDate.bsDateStr || 'B.S. Date');
     const adDateStr = escapeHtml(dualDate.adDateStr || 'A.D. Date');
@@ -1904,7 +1988,7 @@ const sendMailWithFallback = async (mailOptions: any) => {
       return { success: true, info: sentInfo, mode: 'smtp', smtpVerified: true };
     }
   } else {
-    primarySmtpError = 'SMTP_PASS is not configured with a valid 16-character Google App Password.';
+    primarySmtpError = 'SMTP mail forwarding is optional and currently inactive.';
   }
 
   // Tier 2: Ethereal test transport
@@ -1930,9 +2014,7 @@ const sendMailWithFallback = async (mailOptions: any) => {
         smtpVerified: false,
         testUrl,
         smtpError: primarySmtpError,
-        notice: primarySmtpError?.includes('534') || primarySmtpError?.includes('Application-specific password')
-          ? 'Google SMTP requires a 16-character Google App Password (https://myaccount.google.com/apppasswords). Please set SMTP_PASS in Settings to deliver directly to real Gmail inboxes.'
-          : 'Dispatched via Ethereal test transport. Set SMTP_PASS in environment with a valid Google App Password for live inbox delivery.',
+        notice: 'Dispatched via fallback test transport. Configure optional mail relay in Dev Settings for custom SMTP forwarding.',
       };
     }
   } catch (etherealErr: any) {
@@ -1949,14 +2031,14 @@ const sendMailWithFallback = async (mailOptions: any) => {
     mode: 'json',
     smtpVerified: false,
     smtpError: primarySmtpError,
-    notice: 'Logged locally via JSON transport. Configure SMTP_PASS in environment for live email delivery.',
+    notice: 'Recorded safely in local audit mail queue.',
   };
 };
 
 // API Route: Send Email Notification (Protected / Sanitized)
 app.post('/api/send-email', publicFormLimiter, async (req, res) => {
   try {
-    const isAdmin = !!validateAdminSession(extractAdminToken(req));
+    const isAdmin = Boolean(await resolveAuthenticatedAdmin(req));
     const {
       to,
       subject,
@@ -1970,10 +2052,11 @@ app.post('/api/send-email', publicFormLimiter, async (req, res) => {
       message,
     } = req.body || {};
 
-    const defaultAdminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com';
+    const smtpCfg = loadSmtpConfig();
+    const defaultAdminEmail = smtpCfg.adminEmail || OWNER_EMAIL;
     const recipient = isAdmin && to ? sanitizeTextInput(to, 160) : defaultAdminEmail;
-    const fromName = process.env.EMAIL_FROM_NAME || 'SAARTHI Citizen Services Portal';
-    const fromAddr = process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@saarthi.dpdns.org';
+    const fromName = smtpCfg.fromName || 'SAARTHI Citizen Services Portal';
+    const fromAddr = smtpCfg.smtpUser || 'no-reply@saarthi.dpdns.org';
 
     const safeEnquiryId = escapeHtml(sanitizeTextInput(enquiryId || 'SRT-LIVE', 64));
     const safeSenderName = escapeHtml(sanitizeTextInput(senderName || 'Anonymous Citizen', 120));
@@ -2101,7 +2184,8 @@ app.post('/api/email/config', verifyAdminAuth, (req, res) => {
 app.post('/api/email/test-smtp', verifyAdminAuth, async (req, res) => {
   try {
     const { recipientEmail } = req.body || {};
-    const recipient = sanitizeTextInput(recipientEmail || process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com', 160);
+    const smtpCfg = loadSmtpConfig();
+    const recipient = sanitizeTextInput(recipientEmail || smtpCfg.adminEmail || OWNER_EMAIL, 160);
 
     const testSubject = `[SAARTHI CONFIRMATION] SMTP & Email Notification System Verification`;
     const testHtml = `
@@ -2116,9 +2200,9 @@ app.post('/api/email/test-smtp', verifyAdminAuth, async (req, res) => {
             This email confirms that your SAARTHI Email Notification & Contact Enquiry System is fully active and configured to dispatch alerts.
           </p>
           <ul style="color: #94a3b8; font-size: 12px; line-height: 1.8; margin: 0; padding-left: 20px;">
-            <li><strong>Target Admin Email:</strong> ${recipient}</li>
-            <li><strong>SMTP Server Host:</strong> ${process.env.SMTP_HOST || 'smtp.gmail.com'}</li>
-            <li><strong>SMTP Port:</strong> ${process.env.SMTP_PORT || '587'}</li>
+            <li><strong>Target Admin Email:</strong> ${escapeHtml(recipient)}</li>
+            <li><strong>SMTP Server Host:</strong> ${escapeHtml(smtpCfg.smtpHost || 'smtp.gmail.com')}</li>
+            <li><strong>SMTP Port:</strong> ${escapeHtml(smtpCfg.smtpPort || 587)}</li>
             <li><strong>Dispatch Timestamp:</strong> ${new Date().toISOString()}</li>
           </ul>
         </div>
@@ -2129,7 +2213,7 @@ app.post('/api/email/test-smtp', verifyAdminAuth, async (req, res) => {
     `;
 
     const mailOptions = {
-      from: `"${process.env.EMAIL_FROM_NAME || 'SAARTHI Portal'}" <${process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@saarthi.dpdns.org'}>`,
+      from: `"${smtpCfg.fromName || 'SAARTHI Portal'}" <${smtpCfg.smtpUser || 'no-reply@saarthi.dpdns.org'}>`,
       to: recipient,
       subject: testSubject,
       text: `SAARTHI System Confirmation Test Email dispatched to ${recipient}`,
@@ -2919,7 +3003,7 @@ app.get('/api/live/earthquake', async (req, res) => {
 // 7. Live Kalimati Fruits & Vegetables Market Rates (Zero-Fabrication: attempts official fetch, else unavailable)
 app.get('/api/live/kalimati', async (req, res) => {
   const dates = getServerDualDate();
-  if (!process.env.VITEST) {
+  if (!isVitestRuntime()) {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 5000);
@@ -3465,7 +3549,8 @@ app.post('/api/live/notify-failure', verifyAdminAuth, async (req, res) => {
   try {
     const { apiId, apiName, failureCount, errorMessage } = req.body || {};
     const dates = getServerDualDate();
-    const recipient = process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com';
+    const smtpCfg = loadSmtpConfig();
+    const recipient = smtpCfg.adminEmail || OWNER_EMAIL;
 
     const safeApiName = escapeHtml(sanitizeTextInput(apiName, 120));
     const safeApiId = escapeHtml(sanitizeTextInput(apiId, 80));
@@ -3473,7 +3558,7 @@ app.post('/api/live/notify-failure', verifyAdminAuth, async (req, res) => {
     const safeError = escapeHtml(sanitizeTextInput(errorMessage || 'Connection timeout or invalid JSON', 500));
 
     const mailOptions = {
-      from: `"${process.env.EMAIL_FROM_NAME || 'SAARTHI System'}" <${process.env.EMAIL_FROM_ADDRESS || process.env.SMTP_USER || 'no-reply@saarthi.dpdns.org'}>`,
+      from: `"${smtpCfg.fromName || 'SAARTHI System'}" <${smtpCfg.smtpUser || 'no-reply@saarthi.dpdns.org'}>`,
       to: recipient,
       subject: `🚨 [SAARTHI ALERT] Live API Service Disturbance: ${sanitizeTextInput(apiName, 80)} (${safeCount} consecutive failures)`,
       text: `Alert: Live API ${apiName} (${apiId}) failed ${safeCount} times. Error: ${errorMessage}`,
@@ -3520,7 +3605,7 @@ app.get('/api/live/sources/health', async (req, res) => {
 
   const sources = await Promise.all(
     targets.map(async (t) => {
-      if (process.env.VITEST) {
+      if (isVitestRuntime()) {
         return { id: t.id, name: t.name, tier: t.tier, status: 'SKIPPED_TEST_ENV', httpStatus: null, responseTimeMs: 0, freshness: 'UNVERIFIED' };
       }
       const started = Date.now();

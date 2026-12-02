@@ -18,14 +18,13 @@ describe('SAARTHI Firestore Security Rules, Blueprint Parity & Zero-Fabrication 
     expect(rulesText).not.toMatch(/allow\s+(?:read|get|list|write)\s*:\s*if true;/);
   });
 
-  it('covers all 10 blueprint paths in firestore.rules with strict ownership and immutability invariants', () => {
+  it('covers all 9 blueprint paths in firestore.rules with strict ownership and immutability invariants', () => {
     const expectedMatchClauses = [
       'match /test/connection',
       'match /admins/{userId}',
       'match /releaseNotices/{noticeId}',
       'match /supportTickets/{ticketId}',
       'match /users/{userId}',
-      'match /vaultDocs/{docId}',
       'match /keeperItems/{itemId}',
       'match /savedItems/{itemId}',
       'match /devices/{deviceId}',
@@ -36,7 +35,10 @@ describe('SAARTHI Firestore Security Rules, Blueprint Parity & Zero-Fabrication 
       expect(rulesText).toContain(clause);
     }
 
-    expect(Object.keys(blueprint.firestore)).toHaveLength(10);
+    expect(Object.keys(blueprint.firestore)).toHaveLength(9);
+    expect(rulesText).not.toContain('match /vaultDocs');
+    expect(rulesText).not.toContain('nagarikId');
+    expect(rulesText).not.toContain('documentNumber');
     expect(rulesText).toContain('match /syncHistory/{historyId}');
     expect(rulesText).toMatch(/allow update, delete:\s*if false;/);
     expect(rulesText).toContain('allow create, update, delete: if false;'); // admins immutable from client
@@ -49,18 +51,18 @@ describe('SAARTHI Firestore Security Rules, Blueprint Parity & Zero-Fabrication 
     const dirtyNotes = 'N'.repeat(3000);
     const uid = 'uid-owner-123';
 
-    const vaultPayload = buildBlueprintCompliantPayload(
-      'vaultDocs',
+    const keeperPayload = buildBlueprintCompliantPayload(
+      'keeperItems',
       uid,
       '../evil/id?foo=1',
       {
         ownerId: 'uid-attacker-999',
         title: dirtyTitle,
-        documentType: 'FakeForgedType',
-        docNumber: 'DOC-99',
-        issueDate: '2026-08-05',
-        issuer: 'Department of Passports',
+        category: 'bluebook',
+        expiryDateAd: '2027-01-01',
+        remindDaysBefore: 999999,
         notes: dirtyNotes,
+        documentNumber: 'SHOULD-BE-STRIPPED',
       },
       0,
       'dev-1',
@@ -68,30 +70,14 @@ describe('SAARTHI Firestore Security Rules, Blueprint Parity & Zero-Fabrication 
       false
     );
 
-    expect(vaultPayload.ownerId).toBe(uid);
-    expect(vaultPayload.id).toBe(sanitizeId('../evil/id?foo=1'));
-    expect(vaultPayload.id).not.toContain('/');
-    expect(vaultPayload.title.length).toBeLessThanOrEqual(160);
-    expect(vaultPayload.notes.length).toBeLessThanOrEqual(1000);
-    expect(vaultPayload.documentType).toBe('Other');
-    expect(vaultPayload.version).toBe(1);
-
-    const keeperPayload = buildBlueprintCompliantPayload(
-      'keeperItems',
-      uid,
-      'keep-1',
-      {
-        title: 'Passport Expiry',
-        category: 'passport',
-        expiryDateAd: '2027-01-01',
-        remindDaysBefore: 999999,
-      },
-      2,
-      'dev-1',
-      'idem-2',
-      false
-    );
+    expect(keeperPayload.ownerId).toBe(uid);
+    expect(keeperPayload.id).toBe(sanitizeId('../evil/id?foo=1'));
+    expect(keeperPayload.id).not.toContain('/');
+    expect(keeperPayload.title.length).toBeLessThanOrEqual(160);
+    expect(keeperPayload.notes.length).toBeLessThanOrEqual(1000);
     expect(keeperPayload.remindDaysBefore).toBe(3650);
+    expect(keeperPayload.version).toBe(1);
+    expect('documentNumber' in keeperPayload).toBe(false);
 
     const savedPayload = buildBlueprintCompliantPayload(
       'savedItems',

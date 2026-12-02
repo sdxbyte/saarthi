@@ -244,7 +244,7 @@ export const SajiloTrayPopover: React.FC<SajiloTrayPopoverProps> = ({
               {keeperAlerts.length > 0 && (
                 <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs">
                   <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 uppercase tracking-wider block">
-                    Expiring Documents
+                    Upcoming Expiry Reminders
                   </span>
                   <div className="mt-1 space-y-1">
                     {keeperAlerts.map((a) => (
@@ -316,7 +316,7 @@ export const SajiloTrayPopover: React.FC<SajiloTrayPopoverProps> = ({
             <div className="space-y-2 text-xs">
               {keeperAlerts.length === 0 ? (
                 <div className="text-center py-6 text-slate-500 dark:text-slate-400 font-mono text-xs">
-                  All documents and renewals are up to date.
+                  All tracked expiry reminders are up to date.
                 </div>
               ) : (
                 keeperAlerts.map((k) => (

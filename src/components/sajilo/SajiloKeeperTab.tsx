@@ -47,8 +47,7 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
 
   // Form state
   const [formTitle, setFormTitle] = useState('');
-  const [formCategory, setFormCategory] = useState<KeeperCategory>('passport');
-  const [formDocNumber, setFormDocNumber] = useState('');
+  const [formCategory, setFormCategory] = useState<KeeperCategory>('bluebook');
   const [formExpiryDateAd, setFormExpiryDateAd] = useState('');
   const [formRemindDays, setFormRemindDays] = useState(30);
   const [formNotes, setFormNotes] = useState('');
@@ -70,8 +69,7 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
   const handleOpenAdd = () => {
     setEditingItem(null);
     setFormTitle('');
-    setFormCategory('passport');
-    setFormDocNumber('');
+    setFormCategory('bluebook');
     setFormExpiryDateAd('');
     setFormRemindDays(30);
     setFormNotes('');
@@ -82,7 +80,6 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
     setEditingItem(item);
     setFormTitle(item.title);
     setFormCategory(item.category);
-    setFormDocNumber(item.documentNumber || '');
     setFormExpiryDateAd(item.expiryDateAd);
     setFormRemindDays(item.remindDaysBefore || 30);
     setFormNotes(item.notes || '');
@@ -97,7 +94,6 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
       ...(editingItem ? { id: editingItem.id } : {}),
       title: formTitle.trim(),
       category: formCategory,
-      documentNumber: formDocNumber.trim() || undefined,
       expiryDateAd: formExpiryDateAd,
       expiryDateBs: convertAdToBs(formExpiryDateAd),
       remindDaysBefore: Number(formRemindDays),
@@ -177,9 +173,10 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
 
   const filteredItems = items.filter((item) => {
     const { status } = computeKeeperStatus(item);
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.documentNumber && item.documentNumber.toLowerCase().includes(searchQuery.toLowerCase()));
+      item.title.toLowerCase().includes(q) ||
+      (item.notes && item.notes.toLowerCase().includes(q));
     const matchesCat = filterCategory === 'all' || item.category === filterCategory;
     const matchesStatus = filterStatus === 'all' || status === filterStatus;
     return matchesSearch && matchesCat && matchesStatus;
@@ -192,16 +189,16 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-base sm:text-lg font-bold text-[#edeef0]">
-              {currentLang === 'ne' ? 'सजिलो किपर (Sajilo Keeper)' : 'Sajilo Keeper (Offline Document Vault)'}
+              {currentLang === 'ne' ? 'म्याद ट्र्याकर (Expiry Tracker)' : 'Sajilo Expiry Tracker'}
             </h2>
             <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#00e599]/15 text-[#00e599] border border-[#00e599]/30">
-              100% Offline & Private
+              {currentLang === 'ne' ? 'कागजात भण्डारण हुँदैन' : 'No Documents Stored'}
             </span>
           </div>
           <p className="text-xs text-[#8b909b] mt-1">
             {currentLang === 'ne'
-              ? 'राहदानी, सवारी लाइसेन्स, ब्लुबुक, कर र बिलहरूको सुरक्षित नवीकरण रिमाइन्डर'
-              : 'Local-first offline reminders for Passports, Bluebook renewals, Driving Licenses, and Utility Bills'}
+              ? 'तपाईंले दिएका विवरणका आधारमा ब्लुबुक, लाइसेन्स, राहदानी, बीमा वा बिलको म्याद मात्र ट्र्याक गर्नुहोस्'
+              : 'Track upcoming expiry dates with whatever details you provide — SAARTHI never stores your documents'}
           </p>
         </div>
 
@@ -255,7 +252,7 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#8b909b]" />
           <input
             type="text"
-            placeholder={currentLang === 'ne' ? 'कागजात वा नम्बर खोज्नुहोस्...' : 'Search title or document number...'}
+            placeholder={currentLang === 'ne' ? 'शीर्षक वा विवरण खोज्नुहोस्...' : 'Search title or details...'}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#14161b] border border-[#262a31] focus:border-[#00e599] text-xs text-[#edeef0] placeholder-[#8b909b] outline-none"
@@ -269,12 +266,14 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
             className="px-3 py-2 rounded-xl bg-[#14161b] border border-[#262a31] text-xs text-[#edeef0] outline-none"
           >
             <option value="all">{currentLang === 'ne' ? 'सबै वर्ग (All Categories)' : 'All Categories'}</option>
-            <option value="passport">Passport (राहदानी)</option>
-            <option value="bluebook">Bluebook (सवारी दर्ता किताब)</option>
-            <option value="license">License (लाइसेन्स)</option>
-            <option value="citizenship">Citizenship (नागरिकता)</option>
-            <option value="bill">Utility Bills (घरायसी बिल)</option>
-            <option value="custom">Custom (अन्य)</option>
+            <option value="bluebook">Bluebook / Vehicle</option>
+            <option value="license">Driving License</option>
+            <option value="passport">Passport</option>
+            <option value="insurance">Insurance Policy</option>
+            <option value="bill">Utility Bills</option>
+            <option value="subscription">Subscriptions</option>
+            <option value="warranty">Warranty</option>
+            <option value="custom">Other / Custom</option>
           </select>
 
           <select
@@ -340,9 +339,7 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
                       </div>
                       <div>
                         <h4 className="font-bold text-xs sm:text-sm text-[#edeef0] leading-snug">{item.title}</h4>
-                        {item.documentNumber && (
-                          <span className="text-[10px] font-mono text-[#8b909b]">No: {item.documentNumber}</span>
-                        )}
+                        <span className="text-[10px] font-mono text-[#8b909b] uppercase">{item.category}</span>
                       </div>
                     </div>
                     {statusBadge}
@@ -434,45 +431,33 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
 
             <form onSubmit={handleSave} className="space-y-3">
               <div>
-                <label className="text-xs font-medium text-[#edeef0] block mb-1">Title / Document Name *</label>
+                <label className="text-xs font-medium text-[#edeef0] block mb-1">Item / Expiry Title *</label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Machine Readable Passport"
+                  placeholder="e.g. Bike Bluebook Renewal or Health Insurance"
                   value={formTitle}
                   onChange={(e) => setFormTitle(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#1a1d24] border border-[#262a31] text-xs text-[#edeef0] outline-none focus:border-[#00e599]"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-medium text-[#edeef0] block mb-1">Category</label>
-                  <select
-                    value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as KeeperCategory)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#1a1d24] border border-[#262a31] text-xs text-[#edeef0] outline-none"
-                  >
-                    <option value="passport">Passport</option>
-                    <option value="bluebook">Bluebook / Vehicle</option>
-                    <option value="license">Driving License</option>
-                    <option value="citizenship">Citizenship</option>
-                    <option value="insurance">Insurance Policy</option>
-                    <option value="bill">Utility Bill</option>
-                    <option value="custom">Custom</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-medium text-[#edeef0] block mb-1">Doc Number (Opt)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. BA 85 PA 4920"
-                    value={formDocNumber}
-                    onChange={(e) => setFormDocNumber(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#1a1d24] border border-[#262a31] text-xs text-[#edeef0] outline-none"
-                  />
-                </div>
+              <div>
+                <label className="text-xs font-medium text-[#edeef0] block mb-1">Category</label>
+                <select
+                  value={formCategory}
+                  onChange={(e) => setFormCategory(e.target.value as KeeperCategory)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#1a1d24] border border-[#262a31] text-xs text-[#edeef0] outline-none"
+                >
+                  <option value="bluebook">Bluebook / Vehicle</option>
+                  <option value="license">Driving License</option>
+                  <option value="passport">Passport</option>
+                  <option value="insurance">Insurance Policy</option>
+                  <option value="bill">Utility Bill</option>
+                  <option value="subscription">Subscription</option>
+                  <option value="warranty">Warranty</option>
+                  <option value="custom">Other / Custom</option>
+                </select>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -504,10 +489,10 @@ export const SajiloKeeperTab: React.FC<SajiloKeeperTabProps> = ({ currentLang, d
               </div>
 
               <div>
-                <label className="text-xs font-medium text-[#edeef0] block mb-1">Notes / Renewal Guidelines</label>
+                <label className="text-xs font-medium text-[#edeef0] block mb-1">Provided Details / Notes</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Must bring old passport copy and citizenship certificate..."
+                  placeholder="Enter any details you want to track (provider, office, fee estimate, or reminder note)..."
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-[#1a1d24] border border-[#262a31] text-xs text-[#edeef0] outline-none focus:border-[#00e599]"

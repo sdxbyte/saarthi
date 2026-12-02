@@ -27,7 +27,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
     'Bluebook Tax',
     'NABIL Stock Price',
     'Income Tax Calculator 2083',
-    'e-Passport Form',
+    'Expiry Tracker',
     'IPO Allotment Result',
   ]);
 
@@ -121,8 +121,8 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={
               currentLang === 'ne'
-                ? 'सेयर, कर, ब्लुबुक, राहदानी वा १२ एकीकृत नागरिक सेवा हबहरू खोज्नुहोस्...'
-                : 'Search unified services, stocks, taxes, bluebook, laws...'
+                ? 'सेयर, कर, ब्लुबुक, म्याद ट्र्याकर वा नागरिक सेवा हबहरू खोज्नुहोस्...'
+                : 'Search unified services, stocks, taxes, bluebook, expiry tracker...'
             }
             className="flex-1 bg-transparent text-white placeholder-slate-400 text-sm sm:text-base outline-none font-medium"
             autoFocus
@@ -148,7 +148,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {[
             { id: 'all', label: currentLang === 'ne' ? 'सबै' : 'All Categories' },
             { id: 'finance', label: currentLang === 'ne' ? 'वित्त तथा सेयर' : 'Finance & Money' },
-            { id: 'documents', label: currentLang === 'ne' ? 'कागजात' : 'Documents & Records' },
+            { id: 'documents', label: currentLang === 'ne' ? 'म्याद र सवारी' : 'Expiry & Vehicles' },
             { id: 'civic', label: currentLang === 'ne' ? 'सरकारी सेवा' : 'Civic Services' },
             { id: 'news', label: currentLang === 'ne' ? 'समाचार' : 'News & Updates' },
             { id: 'tools', label: currentLang === 'ne' ? 'पात्रो र औजार' : 'Tools & Utilities' },

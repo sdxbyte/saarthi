@@ -1,18 +1,13 @@
 import { getApp, getApps, initializeApp, FirebaseApp } from 'firebase/app';
 import {
   Auth,
-  createUserWithEmailAndPassword,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithCredential,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut as firebaseSignOut,
-  updateProfile,
 } from 'firebase/auth';
 import {
   doc,
@@ -69,7 +64,56 @@ export const db: Firestore =
 
 export const auth: Auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope('email');
+googleProvider.addScope('profile');
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+export function mapFirebaseAuthError(err: any): string {
+  const code = err?.code || '';
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : '';
+  switch (code) {
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'Google sign-in window was closed before completing authentication.';
+    case 'auth/popup-blocked':
+      return 'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.';
+    case 'auth/unauthorized-domain':
+      return hostname
+        ? `Google Sign-In is not yet authorized for "${hostname}" in Firebase Authorized Domains.`
+        : 'This domain is not listed in Firebase Authorized Domains.';
+    case 'auth/operation-not-allowed':
+      return 'Google Sign-In is not currently enabled in Firebase Authentication providers.';
+    case 'auth/operation-not-supported-in-this-environment':
+      return 'Google Sign-In popup is restricted in this embedded view. Open SAARTHI directly in a browser tab and try again.';
+    case 'auth/account-exists-with-different-credential':
+      return 'An account with this email already exists using a different credential. Please continue with your primary Google account.';
+    case 'auth/too-many-requests':
+      return 'Too many sign-in attempts. Please wait a moment and try again.';
+    case 'auth/network-request-failed':
+      return 'Network unavailable. Check your internet connection and try again.';
+    case 'auth/internal-error':
+    case 'auth/configuration-not-found':
+      return err?.message || 'Google Sign-In configuration could not connect to Firebase Authentication.';
+    default:
+      return err?.message || 'Unable to complete Google Sign-In right now.';
+  }
+}
+
+export function extractGoogleTokensFromResult(result: any): {
+  idToken: string | null;
+  accessToken: string | null;
+} {
+  if (!result) return { idToken: null, accessToken: null };
+  try {
+    const cred = GoogleAuthProvider.credentialFromResult(result);
+    return {
+      idToken: cred?.idToken || null,
+      accessToken: cred?.accessToken || null,
+    };
+  } catch {
+    return { idToken: null, accessToken: null };
+  }
+}
 
 export function handleFirestoreError(
   error: unknown,
@@ -130,16 +174,110 @@ export async function checkRedirectAuthResult() {
   }
 }
 
-export async function signInWithGoogleCredentialToken(idToken: string) {
-  const cleaned = idToken.trim();
-  if (!cleaned) {
-    throw new Error('Missing Google ID token.');
+export async function signInWithGoogleCredentialToken(
+  idToken?: string | null,
+  accessToken?: string | null
+) {
+  const cleanedId = typeof idToken === 'string' ? idToken.trim() : '';
+  const cleanedAccess = typeof accessToken === 'string' ? accessToken.trim() : '';
+  if (!cleanedId && !cleanedAccess) {
+    throw new Error('Missing Google sign-in token.');
   }
-  const credential = GoogleAuthProvider.credential(cleaned);
+  const credential = GoogleAuthProvider.credential(
+    cleanedId || null,
+    cleanedAccess || null
+  );
   return signInWithCredential(auth, credential);
 }
 
-export async function signInWithGoogleAccount(): Promise<{ launchedExternalBrowser?: boolean } | any> {
+let gisScriptPromise: Promise<void> | null = null;
+
+function loadGoogleIdentityServicesScript(): Promise<void> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return Promise.reject(new Error('Browser environment required for Google Sign-In.'));
+  }
+  if ((window as any).google?.accounts?.oauth2) {
+    return Promise.resolve();
+  }
+  if (gisScriptPromise) return gisScriptPromise;
+
+  gisScriptPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener('error', () => reject(new Error('Failed to load Google Sign-In SDK.')), {
+        once: true,
+      });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => {
+      gisScriptPromise = null;
+      reject(new Error('Failed to load Google Sign-In SDK.'));
+    };
+    document.head.appendChild(script);
+  });
+
+  return gisScriptPromise;
+}
+
+export async function signInViaGoogleIdentityServices(): Promise<any> {
+  const clientId = (firebaseConfig as any)?.oAuthClientId;
+  if (!clientId) {
+    throw new Error('Google OAuth client ID is not configured.');
+  }
+  await loadGoogleIdentityServicesScript();
+  const oauth2 = (window as any).google?.accounts?.oauth2;
+  if (!oauth2?.initTokenClient) {
+    throw new Error('Google Identity Services unavailable.');
+  }
+
+  const tokenResponse = await new Promise<{ access_token?: string; error?: string }>((resolve, reject) => {
+    try {
+      const client = oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'openid email profile',
+        prompt: 'select_account',
+        callback: (resp: any) => {
+          if (resp?.error) {
+            reject(new Error(resp.error_description || resp.error));
+          } else {
+            resolve(resp);
+          }
+        },
+        error_callback: (err: any) => {
+          reject(new Error(err?.message || err?.type || 'Google Sign-In popup was cancelled.'));
+        },
+      });
+      client.requestAccessToken();
+    } catch (err) {
+      reject(err);
+    }
+  });
+
+  if (!tokenResponse?.access_token) {
+    throw new Error('Google did not issue an access token.');
+  }
+
+  return signInWithGoogleCredentialToken(null, tokenResponse.access_token);
+}
+
+function isInsideCrossOriginIframe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export async function signInWithGoogleAccount(): Promise<
+  { launchedExternalBrowser?: boolean; redirected?: boolean } | any
+> {
   if (isNativeAndroidShell()) {
     await openExternalUrl('https://saarthi.dpdns.org/auth-apk?source=apk');
     return { launchedExternalBrowser: true };
@@ -149,49 +287,36 @@ export async function signInWithGoogleAccount(): Promise<{ launchedExternalBrows
     return await signInWithPopup(auth, googleProvider);
   } catch (err: any) {
     const code = err?.code || '';
+
     if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment'
+      (code === 'auth/unauthorized-domain' ||
+        code === 'auth/operation-not-supported-in-this-environment' ||
+        code === 'auth/internal-error') &&
+      (firebaseConfig as any)?.oAuthClientId
+    ) {
+      try {
+        return await signInViaGoogleIdentityServices();
+      } catch {
+        // Surface the clear Firebase error below if GIS origin check also rejects
+      }
+    }
+
+    if (
+      (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') &&
+      !isInsideCrossOriginIframe()
     ) {
       await signInWithRedirect(auth, googleProvider);
-      return null;
+      return { redirected: true };
     }
+
     throw err;
   }
-}
-
-export async function signInWithEmailAccount(email: string, password: string) {
-  return signInWithEmailAndPassword(auth, email.trim(), password);
-}
-
-export async function signUpWithEmailAccount(
-  email: string,
-  password: string,
-  displayName?: string
-) {
-  const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-  if (displayName && displayName.trim()) {
-    await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 120) });
-  }
-  await sendEmailVerification(cred.user);
-  return cred;
-}
-
-export async function resendVerificationForCurrentUser() {
-  if (!auth.currentUser) {
-    throw new Error('No active signed-in account found.');
-  }
-  await sendEmailVerification(auth.currentUser);
 }
 
 export async function reloadCurrentFirebaseUser() {
   if (!auth.currentUser) return null;
   await auth.currentUser.reload();
   return auth.currentUser;
-}
-
-export async function sendFirebasePasswordReset(email: string) {
-  return sendPasswordResetEmail(auth, email.trim());
 }
 
 export async function signOutFirebaseAccount() {

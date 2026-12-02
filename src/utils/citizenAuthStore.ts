@@ -1,4 +1,4 @@
-import { UserProfile, VaultDocument } from '../types';
+import { UserProfile } from '../types';
 
 // Standard typed SHA-256 implementation for offline/client password hashing
 function sha256Sync(str: string): string {
@@ -102,15 +102,12 @@ export interface CitizenAccount {
   email: string; // lowercase
   mobileNumber: string;
   passwordHash: string; // SHA-256 salted hash
-  nagarikId?: string;
-  citizenshipNo?: string;
   registeredAt: string;
   role: 'user'; // STRICTLY 'user' - NEVER ADMIN
 }
 
 const CITIZEN_ACCOUNTS_KEY = 'saarthi_registered_citizens_db';
 const ACTIVE_SESSION_KEY = 'saarthi_active_citizen_session';
-const USER_DOCS_PREFIX = 'saarthi_citizen_docs_';
 
 // Retrieve all registered citizen accounts
 export function getRegisteredCitizens(): CitizenAccount[] {
@@ -161,14 +158,13 @@ export function registerCitizenAccount(data: {
   email: string;
   mobileNumber: string;
   password: string;
-  nagarikId?: string;
 }): { success: boolean; message?: string; profile?: UserProfile } {
   const cleanEmail = data.email.trim().toLowerCase();
   const cleanName = data.fullName.trim();
   const cleanPhone = data.mobileNumber.trim();
 
   if (!cleanName) {
-    return { success: false, message: 'Please enter your full name as per your citizenship document.' };
+    return { success: false, message: 'Please enter your full name.' };
   }
   if (!cleanEmail || !cleanEmail.includes('@')) {
     return { success: false, message: 'Please provide a valid email address.' };
@@ -194,7 +190,6 @@ export function registerCitizenAccount(data: {
     email: cleanEmail,
     mobileNumber: cleanPhone,
     passwordHash: hashedPassword,
-    nagarikId: data.nagarikId?.trim() || undefined,
     registeredAt: new Date().toISOString().substring(0, 10),
     role: 'user', // STRICTLY CITIZEN
   };
@@ -207,25 +202,10 @@ export function registerCitizenAccount(data: {
     name: newAccount.fullName,
     email: newAccount.email,
     phone: newAccount.mobileNumber,
-    nagarikId: newAccount.nagarikId,
     memberSince: newAccount.registeredAt,
   };
 
   setActiveCitizenSession(profile);
-
-  // Initialize seed documents for new user
-  const initialDocs: VaultDocument[] = [
-    {
-      id: 'doc_' + Date.now() + '_1',
-      title: 'Citizenship Certificate',
-      documentType: 'Citizenship',
-      docNumber: 'NP-' + Math.floor(100000 + Math.random() * 900000),
-      issueDate: '2078-01-15',
-      issuer: 'District Administration Office',
-      createdAt: new Date().toISOString().substring(0, 10),
-    },
-  ];
-  saveUserDocuments(newAccount.email, initialDocs);
 
   return { success: true, profile };
 }
@@ -264,7 +244,6 @@ export function authenticateCitizen(
     name: account.fullName,
     email: account.email,
     phone: account.mobileNumber,
-    nagarikId: account.nagarikId,
     memberSince: account.registeredAt,
   };
 
@@ -280,35 +259,7 @@ export function logoutCitizen() {
 }
 
 /**
- * Get Documents for a specific Citizen Email
- */
-export function getUserDocuments(userEmail?: string): VaultDocument[] {
-  if (!userEmail) return [];
-  const key = USER_DOCS_PREFIX + userEmail.trim().toLowerCase();
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return [];
-    return JSON.parse(raw);
-  } catch (e) {
-    return [];
-  }
-}
-
-/**
- * Save Documents for a specific Citizen Email
- */
-export function saveUserDocuments(userEmail: string, docs: VaultDocument[]) {
-  if (!userEmail) return;
-  const key = USER_DOCS_PREFIX + userEmail.trim().toLowerCase();
-  try {
-    localStorage.setItem(key, JSON.stringify(docs));
-  } catch (e) {
-    console.error('Error saving user documents:', e);
-  }
-}
-
-/**
- * Permanently delete local citizen account, stored vault documents, and active session
+ * Permanently delete local citizen account and active session
  */
 export function deleteCitizenAccount(userEmail: string): boolean {
   const cleanEmail = userEmail.trim().toLowerCase();
@@ -317,7 +268,7 @@ export function deleteCitizenAccount(userEmail: string): boolean {
     const accounts = getRegisteredCitizens();
     const filtered = accounts.filter((acc) => acc.email.toLowerCase() !== cleanEmail);
     saveCitizenAccounts(filtered);
-    localStorage.removeItem(USER_DOCS_PREFIX + cleanEmail);
+    localStorage.removeItem('saarthi_citizen_docs_' + cleanEmail);
     const active = getActiveCitizenSession();
     if (active && active.email.toLowerCase() === cleanEmail) {
       logoutCitizen();

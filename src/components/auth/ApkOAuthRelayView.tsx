@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, ExternalLink, Loader2, XCircle } from 'lucide-react';
-import { GoogleAuthProvider, getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
-import { auth, googleProvider, isFirebaseConfigured } from '../../lib/firebase';
+import { getRedirectResult, signInWithPopup, signInWithRedirect } from 'firebase/auth';
+import {
+  auth,
+  extractGoogleTokensFromResult,
+  googleProvider,
+  isFirebaseConfigured,
+  mapFirebaseAuthError,
+} from '../../lib/firebase';
 import { SaarthiLogo } from '../brand/SaarthiLogo';
 
 export const ApkOAuthRelayView: React.FC = () => {
@@ -9,8 +15,11 @@ export const ApkOAuthRelayView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [deepLinkUrl, setDeepLinkUrl] = useState<string | null>(null);
 
-  const forwardTokenToApk = (idToken: string) => {
-    const target = `com.sdxbyte.saarthi://auth?googleIdToken=${encodeURIComponent(idToken)}`;
+  const forwardTokensToApk = (idToken?: string | null, accessToken?: string | null) => {
+    const params = new URLSearchParams();
+    if (idToken) params.set('googleIdToken', idToken);
+    if (accessToken) params.set('googleAccessToken', accessToken);
+    const target = `com.sdxbyte.saarthi://auth?${params.toString()}`;
     setDeepLinkUrl(target);
     setStatus('redirecting');
     window.location.href = target;
@@ -30,9 +39,9 @@ export const ApkOAuthRelayView: React.FC = () => {
       .then((result) => {
         if (cancelled) return;
         if (result) {
-          const cred = GoogleAuthProvider.credentialFromResult(result);
-          if (cred?.idToken) {
-            forwardTokenToApk(cred.idToken);
+          const { idToken, accessToken } = extractGoogleTokensFromResult(result);
+          if (idToken || accessToken) {
+            forwardTokensToApk(idToken, accessToken);
             return;
           }
         }
@@ -41,7 +50,7 @@ export const ApkOAuthRelayView: React.FC = () => {
       .catch((err: any) => {
         if (cancelled) return;
         setStatus('error');
-        setErrorMsg(err?.message || 'Unable to complete Google sign-in.');
+        setErrorMsg(mapFirebaseAuthError(err));
       });
 
     return () => {
@@ -54,21 +63,23 @@ export const ApkOAuthRelayView: React.FC = () => {
     setStatus('processing');
     try {
       const result = await signInWithPopup(auth, googleProvider);
-      const cred = GoogleAuthProvider.credentialFromResult(result);
-      if (cred?.idToken) {
-        forwardTokenToApk(cred.idToken);
+      const { idToken, accessToken } = extractGoogleTokensFromResult(result);
+      if (idToken || accessToken) {
+        forwardTokensToApk(idToken, accessToken);
         return;
       }
-      setStatus('error');
-      setErrorMsg('Google did not return an ID token. Please try again.');
+      await signInWithRedirect(auth, googleProvider);
     } catch (err: any) {
       const code = err?.code || '';
-      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+      if (
+        code === 'auth/popup-blocked' ||
+        code === 'auth/operation-not-supported-in-this-environment'
+      ) {
         await signInWithRedirect(auth, googleProvider);
         return;
       }
       setStatus('error');
-      setErrorMsg(err?.message || 'Google sign-in was cancelled or blocked.');
+      setErrorMsg(mapFirebaseAuthError(err));
     }
   };
 
@@ -117,8 +128,8 @@ export const ApkOAuthRelayView: React.FC = () => {
               )}
 
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Continue with your Google account to link your SAARTHI Android app and Website Vault,
-                Reminders, and Settings automatically.
+                Continue with your Google account to link your SAARTHI Android app and Website Expiry
+                Reminders, Shortcuts, and Settings automatically.
               </p>
 
               <button

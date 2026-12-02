@@ -1,4 +1,4 @@
-export type SyncCollectionName = 'vaultDocs' | 'keeperItems' | 'savedItems';
+export type SyncCollectionName = 'keeperItems' | 'savedItems';
 
 export type SixStateSyncStatus =
   | 'synced'

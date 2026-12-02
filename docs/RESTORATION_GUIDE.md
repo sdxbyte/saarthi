@@ -16,7 +16,7 @@ A complete SAARTHI repository contains:
 6. **Prompts (`/prompts`)**: System instructions for Saarthi AI Chat, Receipt Scanner, Grounded Search, and Developer Assistant.
 7. **Documentation (`/docs`)**: Restoration guide, changelog, architecture diagrams, knowledge base.
 8. **Assets (`/assets`)**: Static branding and visual assets.
-9. **Configuration Templates (`/config-template`, `.env.example`)**: Safe, non-secret environment templates and `vercel.json`.
+9. **Configuration Templates (`/config-template`)**: Safe, non-secret runtime defaults and `vercel.json`.
 10. **Package Manifests (`package.json`, `bun.lock`, `metadata.json`, `tsconfig.json`, `vite.config.ts`)**: Dependencies and build configs.
 
 ---
@@ -40,11 +40,8 @@ A complete SAARTHI repository contains:
 3. Import `saarthi` from GitHub.
 4. Select **Vite** as the Framework Preset.
 
-### Step 3: Configure Environment Variables in Vercel
-In Vercel **Project Settings > Environment Variables**, add:
-- `GEMINI_API_KEY`: Your Google Gemini API key
-- `ALLOWED_OWNER_EMAIL`: `sudipadhikari8107@gmail.com`
-- `DATABASE_URL`: (Optional) PostgreSQL database connection string
+### Step 3: Automatic Runtime Configuration
+SAARTHI auto-loads Firebase (`firebase-applet-config.json`), owner verification (`sudipadhikari8107@gmail.com`), and database storage paths automatically without `.env` setup.
 
 ### Step 4: Database Setup (PostgreSQL / Cloud SQL)
 If using an external database:
@@ -64,10 +61,7 @@ Click **Deploy**. Vercel will run `npm run build` and route `/api/*` to serverle
 # 1. Install dependencies
 npm install
 
-# 2. Copy environment template
-cp .env.example .env
-
-# 3. Start development server
+# 2. Start development server
 npm run dev
 ```
 

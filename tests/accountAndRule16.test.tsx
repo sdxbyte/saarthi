@@ -99,17 +99,14 @@ vi.mock('../src/lib/firebase', () => ({
   },
   db: {},
   isFirebaseConfigured: () => true,
+  mapFirebaseAuthError: vi.fn((err: any) => err?.message || 'Auth error'),
   checkRedirectAuthResult: vi.fn().mockResolvedValue(null),
   handleFirestoreError: vi.fn((err: unknown) => {
     throw err;
   }),
-  reloadCurrentFirebaseUser: vi.fn().mockResolvedValue(null),
-  resendVerificationForCurrentUser: vi.fn().mockResolvedValue(undefined),
-  sendFirebasePasswordReset: vi.fn().mockResolvedValue(undefined),
-  signInWithEmailAccount: vi.fn().mockResolvedValue(undefined),
   signInWithGoogleAccount: vi.fn().mockResolvedValue(undefined),
+  signInWithGoogleCredentialToken: vi.fn().mockResolvedValue(undefined),
   signOutFirebaseAccount: hoistedMocks.signOutFirebaseAccount,
-  signUpWithEmailAccount: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { ThemeProvider } from '../src/context/ThemeContext';
@@ -183,16 +180,16 @@ describe('SAARTHI AccountView, Revoked Device Termination & Rule 16 Market Fallb
     global.fetch = vi.fn().mockRejectedValue(new Error('Network unavailable in test')) as any;
   });
 
-  it('renders AccountView signed-out state, shows queued outbox items, and opens sign-in modal', async () => {
+  it('renders AccountView signed-out state with Google-only sign-in and shows queued outbox items', async () => {
     await syncEngine.queueUpsert(
-      'vaultDocs',
-      'doc-offline-1',
+      'keeperItems',
+      'keep-offline-1',
       {
-        title: 'Offline Citizenship Draft',
-        documentType: 'Citizenship',
-        docNumber: '01-01-01',
-        issueDate: '2024-01-01',
-        issuer: 'DAO',
+        title: 'Offline Bluebook Renewal Draft',
+        category: 'bluebook',
+        expiryDateAd: '2027-01-01',
+        remindDaysBefore: 30,
+        notes: 'Bagmati renewal',
       },
       null
     );
@@ -218,8 +215,15 @@ describe('SAARTHI AccountView, Revoked Device Termination & Rule 16 Market Fallb
       expect(screen.getByText(/Pending changes \(1\)/i)).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /Open Offline Options/i }));
-    expect(onOpenAuthModal).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/or sign in with email/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Open Offline Options/i)).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText('you@example.com')).not.toBeInTheDocument();
+
+    const firebaseMock = await import('../src/lib/firebase');
+    fireEvent.click(screen.getByRole('button', { name: /Continue with Google/i }));
+    await waitFor(() => {
+      expect(firebaseMock.signInWithGoogleAccount).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('registers linked devices in AccountView and immediately terminates session when revoked remotely', async () => {

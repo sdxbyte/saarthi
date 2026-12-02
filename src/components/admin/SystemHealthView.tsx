@@ -88,7 +88,7 @@ const SAMPLE_LOGS: SystemLog[] = [
     timestamp: '2026-08-17 11:42:16 BS',
     level: 'SECURITY',
     module: 'Admin Gateway',
-    action: 'Successful Super Admin Authentication with Developer PIN',
+    action: 'Successful Platform Owner Authentication via Google Sign-In',
     performedBy: 'Super Admin',
     ipAddress: '202.70.82.14',
   },

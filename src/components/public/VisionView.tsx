@@ -59,7 +59,7 @@ export const VisionView: React.FC<VisionViewProps> = ({ currentLang, onNavigateT
             {currentLang === 'ne' ? '२. सुरक्षा र गोपनीयता' : '2. Security & Privacy'}
           </h3>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            Zero-trust architecture, permanent Owner/Super Admin privilege protection, encrypted vault storage, and strict data isolation.
+            Zero-trust architecture, permanent Owner/Super Admin privilege protection, zero-document-storage privacy, and strict data isolation.
           </p>
         </div>
 

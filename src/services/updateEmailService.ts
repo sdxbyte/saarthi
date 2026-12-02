@@ -176,7 +176,7 @@ export async function dispatchUpdateEmail(
     };
   }
 
-  const recipient = process.env.ADMIN_NOTIFICATION_EMAIL || 'sudipadhikari8107@gmail.com';
+  const recipient = 'sudipadhikari8107@gmail.com';
   const emailNumber = await getNextEmailNumberAsync();
 
   const isSuccess = params.githubVerified;

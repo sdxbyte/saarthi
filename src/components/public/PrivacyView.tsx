@@ -50,7 +50,7 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({ theme, onNavigateTab }
           </p>
           <ul className={`list-disc list-inside text-xs space-y-1.5 pl-2 ${bodyText}`}>
             <li>
-              <strong>Optional Unified Account &amp; Cloud Sync (Firebase Authentication &amp; Cloud Firestore):</strong> If you choose to sign in via Email/Password or Google Sign-In on the web, PWA, or Android APK (<code className="font-mono">com.sdxbyte.saarthi</code>), your account profile, preferences, saved shortcuts, Sajilo Keeper document reminders, and device session list are synchronized under your private user ID (<code className="font-mono">users/&#123;uid&#125;</code>) with strict owner-only Firestore security rules.
+              <strong>Optional Unified Account &amp; Cloud Sync (Firebase Authentication &amp; Cloud Firestore):</strong> If you choose to sign in via Google Sign-In on the web, PWA, or Android APK (<code className="font-mono">com.sdxbyte.saarthi</code>), your account profile, preferences, saved shortcuts, user-entered expiry reminders (with zero user documents or citizen ID numbers stored), and device session list are synchronized under your private user ID (<code className="font-mono">users/&#123;uid&#125;</code>) with strict owner-only Firestore security rules.
             </li>
             <li>
               <strong>Offline Persistence (IndexedDB &amp; Local Storage):</strong> Offline edits and sync outbox queues are stored locally in IndexedDB and <code className="font-mono">localStorage</code> on your device so you can continue working without internet connectivity and sync automatically when reconnected.
@@ -103,7 +103,7 @@ export const PrivacyView: React.FC<PrivacyViewProps> = ({ theme, onNavigateTab }
             <span>5. User Rights, Age Target (18+) &amp; Account Deletion</span>
           </h2>
           <p className={`text-xs leading-relaxed ${bodyText}`}>
-            SAARTHI is intended for adults aged 18 and older and is not directed to children under 13. Users may permanently clear local account/vault data and request server ticket/record deletion in-app or via the public web URL at{' '}
+            SAARTHI is intended for adults aged 18 and older and is not directed to children under 13. Users may permanently clear local account/reminder data and request server ticket/record deletion in-app or via the public web URL at{' '}
             <button
               onClick={() => onNavigateTab('account-deletion')}
               className="text-emerald-500 font-bold underline hover:text-emerald-400"

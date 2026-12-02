@@ -14,7 +14,7 @@ async function runAutoSync() {
   try {
     const creds = loadGitHubCredentials();
     if (!creds || !creds.githubToken) {
-      console.warn('⚠️ [CI/CD] No GitHub credentials configured in /docs/github-credentials.json or process.env. Skipping auto-push.');
+      console.warn('⚠️ [CI/CD] No GitHub credentials configured in /docs/github-credentials.json. Skipping auto-push.');
       return;
     }
 

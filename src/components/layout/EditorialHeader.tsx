@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  Clock,
   Compass,
-  FolderLock,
   Globe,
   Menu,
   Moon,
@@ -60,7 +60,7 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
 
   const secondaryRoutes = [
     { id: 'tools', label: t.nav.tools, icon: Wrench },
-    { id: 'vault', label: t.nav.vault, icon: FolderLock },
+    { id: 'expiry', label: t.nav.expiry, icon: Clock },
     { id: 'sajilo', label: t.nav.sajilo, icon: Compass },
   ];
 

@@ -5,7 +5,7 @@
  * 
  * Non-Negotiable Rule:
  * If Gemini/AI Studio reaches quota, times out, throws errors, or is completely disconnected:
- * SAARTHI Core services (Auth, Admin, Vault, Finance, Forex, Bullion, Fuel, Notifications,
+ * SAARTHI Core services (Auth, Admin, Expiry Tracker, Finance, Forex, Bullion, Fuel, Notifications,
  * Search, GitHub backup) MUST continue to operate normally with 100% deterministic fallbacks.
  */
 
@@ -58,10 +58,7 @@ class AICircuitBreakerService {
   private simulatedFailureMode: 'NONE' | 'OFFLINE' | 'TIMEOUT' | 'QUOTA_ERROR' = 'NONE';
 
   constructor() {
-    // Check environment flag
-    if (process.env.DISABLE_AI === 'true' || process.env.AI_ENABLED === 'false') {
-      this.config.enabled = false;
-    }
+    // Runs enabled by default with deterministic $0 fallbacks
   }
 
   /**
@@ -269,7 +266,7 @@ class AICircuitBreakerService {
     const hasFuel = modifiedFiles.some((f) => f.includes('fuel') || f.includes('noc'));
     const hasAdmin = modifiedFiles.some((f) => f.includes('admin') || f.includes('Developer'));
     const hasAuth = modifiedFiles.some((f) => f.includes('auth') || f.includes('citizen'));
-    const hasVault = modifiedFiles.some((f) => f.includes('document') || f.includes('vault'));
+    const hasExpiry = modifiedFiles.some((f) => f.includes('expiry') || f.includes('keeper'));
     const hasBackup = modifiedFiles.some((f) => f.includes('backup') || f.includes('github') || f.includes('sync'));
 
     if (hasForex) updated.push('Nepal Rastra Bank (NRB) authentic daily reference exchange rates & currency conversion tables');
@@ -277,7 +274,7 @@ class AICircuitBreakerService {
     if (hasFuel) updated.push('Nepal Oil Corporation (NOC) regional category retail tariffs and depot pricing');
     if (hasAdmin) updated.push('Saarthi Admin Command Center, system telemetry, and audit monitoring tools');
     if (hasAuth) updated.push('Citizen authentication, session validation, and account permission controls');
-    if (hasVault) updated.push('Personal Document Vault, digital verification stamps, and local expiry calculations');
+    if (hasExpiry) updated.push('Sajilo Expiry Tracker, dual AD/BS deadline tracking, and local/cloud renewal alerts');
     if (hasBackup) technical.push('GitHub repository synchronization, commit verification, and dual AD/BS release notes');
 
     if (added.length === 0) {

@@ -18,9 +18,7 @@ import {
   Eye,
   EyeOff,
   Flame,
-  FolderLock,
   Landmark,
-  Lock,
   Pause,
   PhoneCall,
   Play,
@@ -104,7 +102,6 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
   const {
     userProfile,
     savedItems,
-    vaultDocs,
     keeperItems,
     conflicts,
     syncStatus,
@@ -402,23 +399,23 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
               : isNe
               ? `${diffDays} दिन बाँकी (${k.expiryDateAd})`
               : `Due in ${diffDays} day(s) (${k.expiryDateAd})`,
-          targetTab: 'sajilo',
+          targetTab: 'expiry',
         });
       }
     }
-    if (!userProfile.isLoggedIn && (vaultDocs.length > 0 || keeperItems.length > 0)) {
+    if (!userProfile.isLoggedIn && keeperItems.length > 0) {
       items.push({
         id: 'cloud-backup-hint',
         kind: 'info',
         title: isNe ? 'क्लाउड सिङ्क सक्रिय गर्नुहोस्' : 'Enable cross-device cloud sync',
         detail: isNe
-          ? 'तपाईँका कागजात र रिमाइन्डर वेब र एन्ड्रोइडमा साझा गर्न साइन इन गर्नुहोस्।'
-          : 'Sign in to sync your local Vault documents and reminders across Web and Android.',
+          ? 'तपाईँका म्याद रिमाइन्डर वेब र एन्ड्रोइडमा साझा गर्न गुगलबाट साइन इन गर्नुहोस्।'
+          : 'Sign in with Google to sync your expiry reminders across Web and Android.',
         targetTab: 'account',
       });
     }
     return items.slice(0, 6);
-  }, [conflicts.length, isNe, keeperItems, userProfile.isLoggedIn, vaultDocs.length]);
+  }, [conflicts.length, isNe, keeperItems, userProfile.isLoggedIn]);
 
   // Visible saved items excluding internal dashboard layout metadata record
   const userShortcuts = useMemo(
@@ -452,11 +449,11 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
       tone: 'bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400',
     },
     {
-      id: 'vault',
-      label: isNe ? 'भल्ट' : 'Vault',
-      icon: FolderLock,
+      id: 'expiry',
+      label: isNe ? 'म्याद' : 'Expiry',
+      icon: Clock,
       tone: 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400',
-      badge: vaultDocs.length > 0 ? String(vaultDocs.length) : undefined,
+      badge: keeperItems.length > 0 ? String(keeperItems.length) : undefined,
     },
     {
       id: 'bluebook',
@@ -545,14 +542,14 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
       icon: Car,
     },
     {
-      id: 'vault',
-      title: isNe ? 'नागरिक डिजिटल भल्ट' : 'Citizen Document Vault',
-      category: isNe ? 'खाता · क्रस-डिभाइस सिङ्क' : 'Account · Cross-Device Sync',
+      id: 'expiry',
+      title: isNe ? 'म्याद ट्र्याकर र रिमाइन्डर' : 'Expiry Tracker & Reminders',
+      category: isNe ? 'औजार · क्रस-डिभाइस सिङ्क' : 'Tools · Cross-Device Sync',
       source: userProfile.isLoggedIn ? 'Cloud + IndexedDB' : 'Local IndexedDB',
       highlight: isNe
-        ? `${vaultDocs.length} कागजात · ${keeperItems.length} रिमाइन्डर`
-        : `${vaultDocs.length} doc(s) · ${keeperItems.length} reminder(s)`,
-      icon: Lock,
+        ? `${keeperItems.length} सक्रिय रिमाइन्डर`
+        : `${keeperItems.length} active reminder(s)`,
+      icon: Clock,
     },
   ];
 
@@ -777,8 +774,8 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
             title={isNe ? 'धेरै प्रयोग हुने सेवाहरू' : 'Frequently Used Services'}
             subtitle={
               isNe
-                ? 'बजार दर, कर तथा ई.एम.आई. हिसाब, पात्रो र सिङ्क गरिएको भल्टमा सीधा पहुँच।'
-                : 'Direct access to market feeds, tax & EMI calculators, civic directories, and your synced vault.'
+                ? 'बजार दर, कर तथा ई.एम.आई. हिसाब, पात्रो र सिङ्क गरिएको म्याद ट्र्याकरमा सीधा पहुँच।'
+                : 'Direct access to market feeds, tax & EMI calculators, civic directories, and your synced expiry tracker.'
             }
             action={
               <button
@@ -1169,7 +1166,7 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
             </div>
           </section>
 
-          {/* Exclusive Mobile App Companion Strip: Live FM Radio + Offline Vault */}
+          {/* Exclusive Mobile App Companion Strip: Live FM Radio + Expiry Tracker */}
           <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* 1-Tap Live Nepali Radio Player */}
             <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
@@ -1235,23 +1232,22 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
               </div>
             </div>
 
-            {/* Offline Vault & Sync Readiness Card */}
+            {/* Expiry Tracker & Sync Readiness Card */}
             <button
               type="button"
-              onClick={() => navigateWithHaptic('vault')}
+              onClick={() => navigateWithHaptic('expiry')}
               className="p-3.5 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 flex items-center justify-between gap-3 text-left active:scale-[0.99] transition-transform cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                  <Lock className="w-5 h-5" />
+                  <Clock className="w-5 h-5" />
                 </span>
                 <div className="min-w-0">
                   <span className="text-xs font-semibold text-[#0B1F3A] dark:text-white block truncate">
-                    {isNe ? 'अफलाइन भल्ट र रिमाइन्डर' : 'Offline Vault & Reminders'}
+                    {isNe ? 'म्याद ट्र्याकर र रिमाइन्डर' : 'Expiry Tracker & Reminders'}
                   </span>
                   <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 block truncate tabular-nums">
-                    {vaultDocs.length} {isNe ? 'कागजात' : 'docs'} · {keeperItems.length}{' '}
-                    {isNe ? 'रिमाइन्डर' : 'reminders'} · {syncStatus}
+                    {keeperItems.length} {isNe ? 'सक्रिय रिमाइन्डर' : 'active reminders'} · {syncStatus}
                   </span>
                 </div>
               </div>

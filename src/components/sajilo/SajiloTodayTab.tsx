@@ -176,26 +176,26 @@ export const SajiloTodayTab: React.FC<SajiloTodayTabProps> = ({
             <div className="space-y-1">
               <div className="text-lg font-bold text-[#0B1F3A] dark:text-white flex items-center gap-2">
                 <Bell className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                <span>{currentLang === 'ne' ? 'कागजात नवीकरण' : 'Renewal Keeper'}</span>
+                <span>{currentLang === 'ne' ? 'म्याद ट्र्याकर' : 'Expiry Tracker'}</span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400">
                 {currentLang === 'ne'
-                  ? 'नागरिकता, राहदानी, सवारी चालक अनुमतिपत्र र ब्लुबुक नवीकरण ट्र्याकर।'
-                  : 'Track Citizenship, Passport, Driving License & Bluebook renewal deadlines.'}
+                  ? 'तपाईंले दिएका विवरणका आधारमा ब्लुबुक, राहदानी, लाइसेन्स र बिलको म्याद ट्र्याक गर्नुहोस्।'
+                  : 'Track upcoming expiry dates for Bluebook, Passport, License, or bills using the details you provide.'}
               </p>
             </div>
           </div>
 
           <div className="pt-4 mt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
             <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] tabular-nums">
-              {keeperAlerts.length > 0 ? `${keeperAlerts.length} urgent notices` : 'No expiring records'}
+              {keeperAlerts.length > 0 ? `${keeperAlerts.length} urgent notices` : 'No expiring items'}
             </span>
             <button
               type="button"
               onClick={() => onNavigateTab('keeper')}
               className="text-blue-600 dark:text-blue-400 hover:underline font-mono text-xs font-semibold flex items-center gap-1 cursor-pointer"
             >
-              <span>{currentLang === 'ne' ? 'किपर खोल्नुहोस्' : 'Open Keeper'}</span>
+              <span>{currentLang === 'ne' ? 'ट्र्याकर खोल्नुहोस्' : 'Open Tracker'}</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -210,12 +210,12 @@ export const SajiloTodayTab: React.FC<SajiloTodayTabProps> = ({
               <ShieldAlert className="w-5 h-5 shrink-0" />
               <div>
                 <h4 className="text-xs sm:text-sm font-semibold text-[#0B1F3A] dark:text-white">
-                  {currentLang === 'ne' ? 'किपर सतर्कता: नवीकरण गर्न बाँकी कागजातहरू' : 'Keeper Alert: Document Expiry Pending'}
+                  {currentLang === 'ne' ? 'म्याद सतर्कता: नजिकिँदै गरेका रिमाइन्डरहरू' : 'Expiry Alert: Upcoming Renewal Pending'}
                 </h4>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
                   {currentLang === 'ne'
-                    ? `${formatDigits(keeperAlerts.length)} वटा कागजातको नवीकरण समय नजिकिँदैछ वा सकिएको छ।`
-                    : `${keeperAlerts.length} document(s) need renewal soon or have expired.`}
+                    ? `${formatDigits(keeperAlerts.length)} वटा रिमाइन्डरको म्याद नजिकिँदैछ वा सकिएको छ।`
+                    : `${keeperAlerts.length} tracked item(s) are expiring soon or have expired.`}
                 </p>
               </div>
             </div>
@@ -224,7 +224,7 @@ export const SajiloTodayTab: React.FC<SajiloTodayTabProps> = ({
               onClick={() => onNavigateTab('keeper')}
               className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-colors shrink-0 cursor-pointer"
             >
-              {currentLang === 'ne' ? 'किपर हेर्नुहोस्' : 'View Keeper'}
+              {currentLang === 'ne' ? 'ट्र्याकर हेर्नुहोस्' : 'View Tracker'}
             </button>
           </div>
         </div>

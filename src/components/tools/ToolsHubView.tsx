@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { CalendarBsAdView } from '../utilities/CalendarBsAdView';
 import { BluebookTaxView } from '../documents/BluebookTaxView';
 import { SajiloView } from '../sajilo/SajiloView';
-import { DocumentVaultView } from '../documents/DocumentVaultView';
+import { SajiloKeeperTab } from '../sajilo/SajiloKeeperTab';
 import { PublicApisHubView } from '../public-apis/PublicApisHubView';
 import { AllSiteHubView } from '../sitehub/AllSiteHubView';
 import { Osint4AllView } from '../osint/Osint4AllView';
@@ -26,7 +26,7 @@ type ToolTab =
   | 'calendar'
   | 'bluebook'
   | 'sajilo'
-  | 'vault'
+  | 'expiry'
   | 'public-apis'
   | 'sitehub'
   | 'osint4all';
@@ -36,8 +36,6 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
   activeSubSection,
   initialSection,
   onNavigateTab,
-  userProfile,
-  onOpenAuthModal,
   devanagariNumerals = false,
   onToggleDevanagariNumerals,
   onOpenTrayModal,
@@ -49,11 +47,11 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
     const raw = initialSection || activeSubSection;
     if (
       raw &&
-      ['calendar', 'bluebook', 'sajilo', 'vault', 'public-apis', 'sitehub', 'apis', 'osint4all'].includes(
+      ['calendar', 'bluebook', 'sajilo', 'expiry', 'vault', 'public-apis', 'sitehub', 'apis', 'osint4all'].includes(
         raw
       )
     ) {
-      return (raw === 'apis' ? 'public-apis' : raw) as ToolTab;
+      return (raw === 'apis' ? 'public-apis' : raw === 'vault' ? 'expiry' : raw) as ToolTab;
     }
     return 'overview';
   });
@@ -62,11 +60,11 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
     const raw = initialSection || activeSubSection;
     if (
       raw &&
-      ['calendar', 'bluebook', 'sajilo', 'vault', 'public-apis', 'sitehub', 'apis', 'osint4all'].includes(
+      ['calendar', 'bluebook', 'sajilo', 'expiry', 'vault', 'public-apis', 'sitehub', 'apis', 'osint4all'].includes(
         raw
       )
     ) {
-      setCurrentTab((raw === 'apis' ? 'public-apis' : raw) as ToolTab);
+      setCurrentTab((raw === 'apis' ? 'public-apis' : raw === 'vault' ? 'expiry' : raw) as ToolTab);
     }
   }, [initialSection, activeSubSection]);
 
@@ -82,7 +80,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
     { id: 'calendar', label: isNe ? 'पात्रो र मिति रूपान्तरण' : 'Calendar & Converter' },
     { id: 'bluebook', label: isNe ? 'ब्लुबुक र सवारी कर' : 'Bluebook Vehicle Tax' },
     { id: 'sajilo', label: isNe ? 'सजिलो दैनिक' : 'Sajilo Daily' },
-    { id: 'vault', label: isNe ? 'डिजिटल भल्ट' : 'Document Vault' },
+    { id: 'expiry', label: isNe ? 'म्याद ट्र्याकर' : 'Expiry Tracker' },
     { id: 'public-apis', label: isNe ? 'पब्लिक ए.पी.आई.' : 'Public APIs' },
     { id: 'sitehub', label: isNe ? 'मिडिया निर्देशिका' : 'Media Directory' },
     { id: 'osint4all', label: 'OSINT4ALL' },
@@ -123,13 +121,13 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
         : 'Kalimati wholesale produce rates, streaming Nepali FM stations, and cross-device synced reminders.',
     },
     {
-      tab: 'vault',
+      tab: 'expiry',
       num: '04',
-      category: isNe ? 'व्यक्तिगत भल्ट' : 'Cloud & Offline Vault',
-      title: isNe ? 'नागरिक डिजिटल कागजात भल्ट' : 'Citizen Digital Document Vault',
+      category: isNe ? 'म्याद रिमाइन्डर' : 'Expiry Tracking',
+      title: isNe ? 'म्याद ट्र्याकर र नवीकरण अलर्ट' : 'Expiry Tracker & Renewal Alerts',
       desc: isNe
-        ? 'नागरिकता, राहदानी, प्यान र लाइसेन्स विवरण अफलाइन IndexedDB र क्लाउड सिङ्क सहित।'
-        : 'Offline-first IndexedDB and cloud-synced registry for Citizenship, Passport, PAN, and Driving License expiry tracking.',
+        ? 'कुनै कागजात भण्डारण नगरी तपाईंले दिएका विवरण अनुसार ब्लुबुक, लाइसेन्स, राहदानी वा बिलको म्याद मात्र ट्र्याक गर्नुहोस्।'
+        : 'Track upcoming expiry dates with whatever details you provide across Web and Android — no documents stored.',
     },
     {
       tab: 'public-apis',
@@ -173,8 +171,8 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
             {isNe
-              ? 'नेपाली पात्रो, सवारी कर क्यालकुलेटर, सुरक्षित डिजिटल भल्ट, प्रत्यक्ष एफएम रेडियो र दैनिक औजारहरू।'
-              : 'Fast, client-side digital utilities designed for daily life, transport compliance, and personal records in Nepal.'}
+              ? 'नेपाली पात्रो, सवारी कर क्यालकुलेटर, म्याद ट्र्याकर, प्रत्यक्ष एफएम रेडियो र दैनिक औजारहरू।'
+              : 'Fast, client-side digital utilities designed for daily life, transport compliance, and expiry tracking in Nepal.'}
           </p>
         </div>
 
@@ -240,11 +238,10 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
           onOpenTrayModal={effectiveTrayModal}
         />
       )}
-      {currentTab === 'vault' && (
-        <DocumentVaultView
+      {currentTab === 'expiry' && (
+        <SajiloKeeperTab
           currentLang={currentLang}
-          userProfile={userProfile}
-          onOpenAuthModal={onOpenAuthModal}
+          devanagariNumerals={devanagariNumerals}
         />
       )}
       {currentTab === 'public-apis' && <PublicApisHubView currentLang={currentLang} />}

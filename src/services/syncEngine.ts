@@ -27,7 +27,6 @@ import {
 } from './offlineDb';
 import { convertAdToBs } from '../utils/bsAdConverter';
 import { isNativeAndroidShell } from '../utils/apiClient';
-import { VaultDocument } from '../types';
 import { KeeperItem } from '../types/sajiloTypes';
 
 export interface CloudTransport {
@@ -56,16 +55,6 @@ export interface CloudTransport {
   ): Promise<void>;
 }
 
-const VALID_DOC_TYPES = new Set([
-  'Citizenship',
-  'Passport',
-  'Driving License',
-  'Bluebook',
-  'PAN Card',
-  'Academic',
-  'Other',
-]);
-
 const VALID_SAVED_KINDS = new Set(['shortcut', 'saved_service', 'watchlist', 'note']);
 
 export function sanitizeId(raw: string): string {
@@ -77,7 +66,8 @@ export function sanitizeId(raw: string): string {
 }
 
 export function clampStr(val: unknown, maxLen: number, fallback = ''): string {
-  const str = typeof val === 'string' ? val.trim() : fallback;
+  const raw = typeof val === 'string' ? val.trim() : '';
+  const str = raw.length > 0 ? raw : fallback;
   return str.slice(0, maxLen);
 }
 
@@ -99,31 +89,6 @@ export function buildBlueprintCompliantPayload(
   const safeDeviceId = clampStr(deviceId, 64, 'web-device');
   const safeIdemKey = clampStr(idempotencyKey, 128, `idem-${Date.now()}`);
 
-  if (col === 'vaultDocs') {
-    const docType = VALID_DOC_TYPES.has(raw.documentType) ? raw.documentType : 'Other';
-    const payload: Record<string, any> = {
-      id: safeId,
-      ownerId: uid,
-      title: clampStr(raw.title, 160, 'Untitled Document'),
-      documentType: docType,
-      docNumber: clampStr(raw.docNumber, 80, 'N/A'),
-      issueDate: clampStr(raw.issueDate, 32, new Date().toISOString().slice(0, 10)),
-      issuer: clampStr(raw.issuer, 160, 'Government Authority'),
-      version: Math.max(1, Math.floor(version)),
-      deviceId: safeDeviceId,
-      idempotencyKey: safeIdemKey,
-      deleted: Boolean(deleted),
-      clientUpdatedAt: clampStr(raw.clientUpdatedAt || new Date().toISOString(), 64),
-    };
-    if (raw.expiryDate) {
-      payload.expiryDate = clampStr(raw.expiryDate, 32);
-    }
-    if (raw.notes) {
-      payload.notes = clampStr(raw.notes, 1000);
-    }
-    return payload;
-  }
-
   if (col === 'keeperItems') {
     const payload: Record<string, any> = {
       id: safeId,
@@ -138,9 +103,6 @@ export function buildBlueprintCompliantPayload(
       deleted: Boolean(deleted),
       clientUpdatedAt: clampStr(raw.clientUpdatedAt || new Date().toISOString(), 64),
     };
-    if (raw.documentNumber) {
-      payload.documentNumber = clampStr(raw.documentNumber, 80);
-    }
     if (raw.expiryDateBs) {
       payload.expiryDateBs = clampStr(raw.expiryDateBs, 32);
     }
@@ -883,7 +845,7 @@ export class SaarthiSyncEngine {
     }
 
     const unsubscribers: Unsubscribe[] = [];
-    const collections: SyncCollectionName[] = ['vaultDocs', 'keeperItems', 'savedItems'];
+    const collections: SyncCollectionName[] = ['keeperItems', 'savedItems'];
 
     for (const col of collections) {
       const path = `users/${uid}/${col}`;
@@ -927,7 +889,6 @@ function storedCreatedAt(docData: Record<string, any>): string {
 }
 
 export interface LegacyLocalSnapshot {
-  vaultDocs: VaultDocument[];
   keeperItems: KeeperItem[];
   hasData: boolean;
   detectedAtIso: string;
@@ -935,21 +896,10 @@ export interface LegacyLocalSnapshot {
 
 export function detectLegacyLocalData(): LegacyLocalSnapshot {
   if (typeof window === 'undefined' || !window.localStorage) {
-    return { vaultDocs: [], keeperItems: [], hasData: false, detectedAtIso: new Date().toISOString() };
+    return { keeperItems: [], hasData: false, detectedAtIso: new Date().toISOString() };
   }
 
-  let vaultDocs: VaultDocument[] = [];
   let keeperItems: KeeperItem[] = [];
-
-  try {
-    const rawVault = window.localStorage.getItem('saarthi_vault_docs');
-    if (rawVault) {
-      const parsed = JSON.parse(rawVault);
-      if (Array.isArray(parsed)) vaultDocs = parsed;
-    }
-  } catch {
-    // Ignore parse error
-  }
 
   try {
     const rawKeeper = window.localStorage.getItem('saarthi_sajilo_keeper_items');
@@ -963,9 +913,8 @@ export function detectLegacyLocalData(): LegacyLocalSnapshot {
 
   const alreadyMigrated = window.localStorage.getItem('saarthi_cloud_migrated_v2');
   return {
-    vaultDocs,
     keeperItems,
-    hasData: !alreadyMigrated && (vaultDocs.length > 0 || keeperItems.length > 0),
+    hasData: !alreadyMigrated && keeperItems.length > 0,
     detectedAtIso: new Date().toISOString(),
   };
 }
@@ -977,7 +926,6 @@ export function createPreMigrationBackupJson(snapshot: LegacyLocalSnapshot): str
       exportedAtIso: new Date().toISOString(),
       adDate: new Date().toISOString().slice(0, 10),
       bsDate: convertAdToBs(new Date().toISOString().slice(0, 10)),
-      vaultDocs: snapshot.vaultDocs,
       keeperItems: snapshot.keeperItems,
     },
     null,
@@ -989,7 +937,7 @@ export async function migrateLegacyLocalDataToCloud(
   engine: SaarthiSyncEngine,
   uid: string | null,
   transport?: CloudTransport
-): Promise<{ vaultMigrated: number; keeperMigrated: number }> {
+): Promise<{ keeperMigrated: number }> {
   const snapshot = detectLegacyLocalData();
 
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -998,15 +946,6 @@ export async function migrateLegacyLocalDataToCloud(
       'saarthi_pre_migration_backup_v1',
       createPreMigrationBackupJson(snapshot)
     );
-  }
-
-  let vaultMigrated = 0;
-  for (const docItem of snapshot.vaultDocs) {
-    const existing = await offlineDb.getEntity('vaultDocs', sanitizeId(docItem.id));
-    if (!existing) {
-      await engine.queueUpsert('vaultDocs', docItem.id, docItem, uid);
-      vaultMigrated++;
-    }
   }
 
   let keeperMigrated = 0;
@@ -1026,7 +965,7 @@ export async function migrateLegacyLocalDataToCloud(
     window.localStorage.setItem('saarthi_cloud_migrated_v2', new Date().toISOString());
   }
 
-  return { vaultMigrated, keeperMigrated };
+  return { keeperMigrated };
 }
 
 export const syncEngine = new SaarthiSyncEngine();
@@ -1035,7 +974,6 @@ export interface SyncedRootProfile {
   email: string;
   displayName: string;
   phone?: string;
-  nagarikId?: string;
   photoUrl?: string;
   preferredTheme: 'light' | 'dark' | 'system';
   preferredLang: 'en' | 'ne';
@@ -1048,7 +986,6 @@ export async function ensureUserRootDocument(
     email: string;
     displayName: string;
     phone?: string;
-    nagarikId?: string;
     photoUrl?: string;
     preferredTheme: 'light' | 'dark' | 'system';
     preferredLang: 'en' | 'ne';
@@ -1067,7 +1004,6 @@ export async function ensureUserRootDocument(
         email: clampStr(profile.email, 254, 'citizen@saarthi.dpdns.org'),
         displayName: clampStr(profile.displayName, 120, 'SAARTHI Citizen'),
         ...(profile.phone ? { phone: clampStr(profile.phone, 32) } : {}),
-        ...(profile.nagarikId ? { nagarikId: clampStr(profile.nagarikId, 64) } : {}),
         ...(profile.photoUrl ? { photoUrl: clampStr(profile.photoUrl, 512) } : {}),
         role: 'citizen',
         preferredTheme: profile.preferredTheme,
@@ -1082,7 +1018,6 @@ export async function ensureUserRootDocument(
         email: initialDoc.email,
         displayName: initialDoc.displayName,
         phone: profile.phone,
-        nagarikId: profile.nagarikId,
         photoUrl: profile.photoUrl,
         preferredTheme: profile.preferredTheme,
         preferredLang: profile.preferredLang,
@@ -1102,7 +1037,6 @@ export async function ensureUserRootDocument(
         email: existingData.email || profile.email,
         displayName: remoteDisplayName || profile.displayName,
         phone: existingData.phone,
-        nagarikId: existingData.nagarikId,
         photoUrl: existingData.photoUrl || profile.photoUrl,
         preferredTheme: existingData.preferredTheme || profile.preferredTheme,
         preferredLang: existingData.preferredLang || profile.preferredLang,
@@ -1116,7 +1050,6 @@ export async function ensureUserRootDocument(
     const updatedFields = {
       displayName: clampStr(profile.displayName, 120, existingData.displayName || 'SAARTHI Citizen'),
       ...(profile.phone !== undefined ? { phone: clampStr(profile.phone, 32) } : {}),
-      ...(profile.nagarikId !== undefined ? { nagarikId: clampStr(profile.nagarikId, 64) } : {}),
       ...(profile.photoUrl ? { photoUrl: clampStr(profile.photoUrl, 512) } : {}),
       preferredTheme: profile.preferredTheme,
       preferredLang: profile.preferredLang,
@@ -1129,7 +1062,6 @@ export async function ensureUserRootDocument(
       email: existingData.email || profile.email,
       displayName: updatedFields.displayName,
       phone: profile.phone ?? existingData.phone,
-      nagarikId: profile.nagarikId ?? existingData.nagarikId,
       photoUrl: profile.photoUrl ?? existingData.photoUrl,
       preferredTheme: updatedFields.preferredTheme,
       preferredLang: updatedFields.preferredLang,
@@ -1163,7 +1095,6 @@ export function subscribeToUserProfile(
           email: data.email,
           displayName: cleanDisplayName,
           phone: data.phone,
-          nagarikId: data.nagarikId,
           photoUrl: data.photoUrl,
           preferredTheme: data.preferredTheme,
           preferredLang: data.preferredLang,

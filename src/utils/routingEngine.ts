@@ -15,7 +15,7 @@ export type AppTabRoute =
   | 'forex'
   | 'gold'
   | 'fuel'
-  | 'vault'
+  | 'expiry'
   | 'bluebook'
   | 'tax'
   | 'ird'
@@ -83,9 +83,10 @@ export const ROUTE_PATH_MAP: Record<string, AppTabRoute> = {
   '/emi': 'emi',
   '/receipt': 'receipt',
 
-  // Documents & Transport Group
-  '/documents': 'vault',
-  '/vault': 'vault',
+  // Expiry & Transport Group
+  '/documents': 'expiry',
+  '/vault': 'expiry',
+  '/expiry': 'expiry',
   '/bluebook': 'bluebook',
   '/dotm': 'bluebook',
   '/license': 'bluebook',
@@ -140,7 +141,7 @@ export const TAB_PATH_MAP: Record<AppTabRoute, string> = {
   modules: '/explore',
   services: '/services',
   finance: '/finance',
-  documents: '/vault',
+  documents: '/expiry',
   civic: '/services',
   news: '/services',
   tools: '/tools',
@@ -149,7 +150,7 @@ export const TAB_PATH_MAP: Record<AppTabRoute, string> = {
   forex: '/forex',
   gold: '/gold',
   fuel: '/fuel',
-  vault: '/vault',
+  expiry: '/expiry',
   bluebook: '/bluebook',
   tax: '/tax',
   ird: '/ird',

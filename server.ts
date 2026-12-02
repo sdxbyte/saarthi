@@ -87,7 +87,8 @@ async function startServer() {
   const httpServer = http.createServer(app);
 
   // Vite Middleware for Dev / Static Files for Prod
-  if (process.env.NODE_ENV !== 'production') {
+  const isCompiledServer = process.argv.some((a) => a.endsWith('server.cjs'));
+  if (!isCompiledServer) {
     const hmrDisabled = process.env.DISABLE_HMR === 'true';
     if (hmrDisabled) {
       app.get('/@vite/client', (_req, res) => {

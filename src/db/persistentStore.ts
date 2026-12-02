@@ -81,24 +81,24 @@ export interface DbSupportTicket {
 }
 
 function resolveDbPath(): string {
-  if (process.env.DATABASE_PATH) return process.env.DATABASE_PATH;
-  const preferredDir = process.env.VERCEL ? path.join('/tmp', 'saarthi_db') : path.join(process.cwd(), 'database');
-  try {
-    if (!fs.existsSync(preferredDir)) {
-      fs.mkdirSync(preferredDir, { recursive: true });
-    }
-    return path.join(preferredDir, 'saarthi_durable.db');
-  } catch {
+  const candidates = [
+    path.join(process.cwd(), 'database'),
+    path.join('/tmp', 'saarthi_db'),
+  ];
+
+  for (const dir of candidates) {
     try {
-      const tmpDir = path.join('/tmp', 'saarthi_db');
-      if (!fs.existsSync(tmpDir)) {
-        fs.mkdirSync(tmpDir, { recursive: true });
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
       }
-      return path.join(tmpDir, 'saarthi_durable.db');
+      fs.accessSync(dir, fs.constants.W_OK);
+      return path.join(dir, 'saarthi_durable.db');
     } catch {
-      return ':memory:';
+      // Try next writable location
     }
   }
+
+  return ':memory:';
 }
 
 function createInMemorySqliteShim(): DatabaseSync {

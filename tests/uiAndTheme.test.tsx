@@ -31,7 +31,7 @@ import {
   LoadingState,
 } from '../src/components/ui';
 import { EditorialHomeView } from '../src/components/home/EditorialHomeView';
-import { DocumentVaultView } from '../src/components/documents/DocumentVaultView';
+import { SajiloKeeperTab } from '../src/components/sajilo/SajiloKeeperTab';
 import { SupportProjectView } from '../src/components/public/SupportProjectView';
 import {
   setIndexedDbFactoryForTests,
@@ -62,7 +62,7 @@ const LanguageHarness: React.FC = () => {
   );
 };
 
-describe('SAARTHI UI, Design System, Zero-Mock & Offline Vault Tests', () => {
+describe('SAARTHI UI, Design System, Zero-Mock & Expiry Tracker Tests', () => {
   beforeEach(async () => {
     setIndexedDbFactoryForTests(new IDBFactory());
     resetOfflineDbMemoryForTests();
@@ -218,11 +218,11 @@ describe('SAARTHI UI, Design System, Zero-Mock & Offline Vault Tests', () => {
           <Badge dot variant="positive">
             Synced
           </Badge>
-          <Input label="Citizenship ID" placeholder="Enter ID" />
+          <Input label="Reminder Title" placeholder="Enter title" />
           <Button variant="primary">Submit</Button>
         </Card>
         <LoadingState title="Fetching records" />
-        <EmptyState title="Empty Vault" description="Nothing saved yet" />
+        <EmptyState title="No Reminders Yet" description="Nothing saved yet" />
         <ErrorState title="Connection Lost" onRetry={onRetry} />
         <Dialog isOpen title="Account Overview" onClose={onClose}>
           <p>Session active</p>
@@ -230,9 +230,9 @@ describe('SAARTHI UI, Design System, Zero-Mock & Offline Vault Tests', () => {
       </div>
     );
 
-    expect(screen.getByLabelText('Citizenship ID')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reminder Title')).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Fetching records' })).toBeInTheDocument();
-    expect(screen.getByText('Empty Vault')).toBeInTheDocument();
+    expect(screen.getByText('No Reminders Yet')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Try Again/i }));
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -259,30 +259,37 @@ describe('SAARTHI UI, Design System, Zero-Mock & Offline Vault Tests', () => {
     expect(screen.queryByText(/2,748\.15/)).not.toBeInTheDocument();
   });
 
-  it('allows adding and deleting a document offline inside DocumentVaultView with empty clean initial state', async () => {
-    render(
+  it('allows adding an expiry reminder inside SajiloKeeperTab with zero document or Nagarik ID fields', async () => {
+    const { container } = render(
       <ThemeProvider>
         <SyncAuthProvider>
-          <DocumentVaultView currentLang="en" />
+          <SajiloKeeperTab currentLang="en" devanagariNumerals={false} />
         </SyncAuthProvider>
       </ThemeProvider>
     );
 
-    // No dummy pre-seeded Citizenship number
+    expect(screen.getByText('No Documents Stored')).toBeInTheDocument();
     expect(screen.queryByText(/27-01-76-04120/)).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('button', { name: /Add Document/i })[0]);
-    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Driving License/i), {
-      target: { value: 'Personal Citizenship Card' },
+    fireEvent.click(screen.getByRole('button', { name: /Add Reminder/i }));
+
+    expect(screen.queryByText(/Nagarik ID/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Doc Number/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Citizenship/i)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText(/e\.g\. Bike Bluebook Renewal or Health Insurance/i), {
+      target: { value: 'Bike Bluebook Renewal' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Document reference number/i), {
-      target: { value: '99-01-80-11223' },
+    const dateInput = container.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: '2027-05-15' } });
+    fireEvent.change(screen.getByPlaceholderText(/Enter any details you want to track/i), {
+      target: { value: 'Bagmati transport office' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Save Document/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Save Reminder/i }));
 
     await waitFor(() => {
-      expect(screen.getByText('Personal Citizenship Card')).toBeInTheDocument();
-      expect(screen.getByText('99-01-80-11223')).toBeInTheDocument();
+      expect(screen.getByText('Bike Bluebook Renewal')).toBeInTheDocument();
+      expect(screen.getByText('Bagmati transport office')).toBeInTheDocument();
     });
   });
 
@@ -317,7 +324,7 @@ describe('SAARTHI UI, Design System, Zero-Mock & Offline Vault Tests', () => {
       );
 
       expect(screen.getByText('Quick App Services')).toBeInTheDocument();
-      expect(screen.getByText('Offline Vault & Reminders')).toBeInTheDocument();
+      expect(screen.getAllByText('Expiry Tracker & Reminders').length).toBeGreaterThanOrEqual(1);
       expect(
         screen.queryByText(/One unified account across Website, PWA, and Android APK/i)
       ).not.toBeInTheDocument();

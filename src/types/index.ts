@@ -134,19 +134,6 @@ export interface LawSummary {
   keyArticles: { article: string; text: string }[];
 }
 
-export interface VaultDocument {
-  id: string;
-  title: string;
-  documentType: 'Citizenship' | 'Passport' | 'Driving License' | 'Bluebook' | 'PAN Card' | 'Academic' | 'Other';
-  docNumber: string;
-  issueDate: string;
-  expiryDate?: string;
-  issuer: string;
-  notes?: string;
-  fileDataUrl?: string;
-  createdAt: string;
-}
-
 export interface SyncLogEntry {
   id: string;
   timestamp: string;
@@ -172,8 +159,6 @@ export interface UserProfile {
   name: string;
   email: string;
   phone?: string;
-  nagarikId?: string;
-  citizenshipNo?: string;
   avatarUrl?: string;
   memberSince?: string;
   githubSync?: GitHubSyncConfig;

@@ -56,7 +56,7 @@ service cloud.firestore {
         'preferredLang', 'version', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'ownerId', 'email', 'displayName', 'phone', 'nagarikId', 'photoUrl',
+        'ownerId', 'email', 'displayName', 'phone', 'photoUrl',
         'role', 'preferredTheme', 'preferredLang', 'devanagariNumerals',
         'migratedFromLocalAt', 'version', 'createdAt', 'updatedAt'
       ]) &&
@@ -64,7 +64,6 @@ service cloud.firestore {
       data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
       data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
       (!('phone' in data) || (data.phone is string && data.phone.size() <= 32)) &&
-      (!('nagarikId' in data) || (data.nagarikId is string && data.nagarikId.size() <= 64)) &&
       (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512)) &&
       data.role is string && data.role == 'citizen' &&
       data.preferredTheme is string && data.preferredTheme in ['light', 'dark', 'system'] &&
@@ -76,43 +75,13 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
-    function isValidVaultDoc(data, docId, userId) {
-      return data.keys().hasAll([
-        'id', 'ownerId', 'title', 'documentType', 'docNumber', 'issueDate',
-        'issuer', 'version', 'deviceId', 'idempotencyKey', 'deleted', 'createdAt', 'updatedAt'
-      ]) &&
-      data.keys().hasOnly([
-        'id', 'ownerId', 'title', 'documentType', 'docNumber', 'issueDate',
-        'expiryDate', 'issuer', 'notes', 'version', 'deviceId', 'idempotencyKey',
-        'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt'
-      ]) &&
-      data.id is string && data.id == docId && isValidId(data.id) &&
-      data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128 &&
-      data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
-      data.documentType is string && data.documentType in [
-        'Citizenship', 'Passport', 'Driving License', 'Bluebook', 'PAN Card', 'Academic', 'Other'
-      ] &&
-      data.docNumber is string && data.docNumber.size() >= 1 && data.docNumber.size() <= 80 &&
-      data.issueDate is string && data.issueDate.size() <= 32 &&
-      (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() <= 32)) &&
-      data.issuer is string && data.issuer.size() <= 160 &&
-      (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
-      data.version is int && data.version >= 1 &&
-      data.deviceId is string && data.deviceId.size() >= 1 && data.deviceId.size() <= 64 &&
-      data.idempotencyKey is string && data.idempotencyKey.size() >= 1 && data.idempotencyKey.size() <= 128 &&
-      data.deleted is bool &&
-      (!('clientUpdatedAt' in data) || (data.clientUpdatedAt is string && data.clientUpdatedAt.size() <= 64)) &&
-      data.createdAt is timestamp &&
-      data.updatedAt is timestamp;
-    }
-
     function isValidKeeperItem(data, itemId, userId) {
       return data.keys().hasAll([
         'id', 'ownerId', 'title', 'category', 'expiryDateAd', 'remindDaysBefore',
         'version', 'deviceId', 'idempotencyKey', 'deleted', 'createdAt', 'updatedAt'
       ]) &&
       data.keys().hasOnly([
-        'id', 'ownerId', 'title', 'category', 'documentNumber', 'expiryDateAd',
+        'id', 'ownerId', 'title', 'category', 'expiryDateAd',
         'expiryDateBs', 'remindDaysBefore', 'notes', 'version', 'deviceId',
         'idempotencyKey', 'deleted', 'clientUpdatedAt', 'createdAt', 'updatedAt'
       ]) &&
@@ -120,7 +89,6 @@ service cloud.firestore {
       data.ownerId is string && data.ownerId == userId && data.ownerId.size() <= 128 &&
       data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
       data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
-      (!('documentNumber' in data) || (data.documentNumber is string && data.documentNumber.size() <= 80)) &&
       data.expiryDateAd is string && data.expiryDateAd.size() <= 32 &&
       (!('expiryDateBs' in data) || (data.expiryDateBs is string && data.expiryDateBs.size() <= 32)) &&
       data.remindDaysBefore is int && data.remindDaysBefore >= 0 && data.remindDaysBefore <= 3650 &&
@@ -307,7 +275,7 @@ service cloud.firestore {
           (
             isOwner(userId) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'displayName', 'phone', 'nagarikId', 'photoUrl',
+              'displayName', 'phone', 'photoUrl',
               'preferredTheme', 'preferredLang', 'devanagariNumerals',
               'migratedFromLocalAt', 'version', 'updatedAt'
             ])
@@ -315,35 +283,7 @@ service cloud.firestore {
         );
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
 
-      // 1. Digital Document Vault Subcollection
-      match /vaultDocs/{docId} {
-        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-        allow list: if isVerified() && existing().ownerId == request.auth.uid;
-        allow create: if isValidId(userId) && isValidId(docId) && isOwner(userId) &&
-          isValidVaultDoc(incoming(), docId, userId) &&
-          incoming().createdAt == request.time &&
-          incoming().updatedAt == request.time &&
-          userProfileExists(userId);
-        allow update: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin()) &&
-          isValidVaultDoc(incoming(), docId, userId) &&
-          incoming().ownerId == existing().ownerId &&
-          incoming().createdAt == existing().createdAt &&
-          incoming().updatedAt == request.time &&
-          userProfileExists(userId) && (
-            isAdmin() ||
-            (
-              isOwner(userId) &&
-              incoming().diff(existing()).affectedKeys().hasOnly([
-                'title', 'documentType', 'docNumber', 'issueDate', 'expiryDate',
-                'issuer', 'notes', 'version', 'deviceId', 'idempotencyKey',
-                'deleted', 'clientUpdatedAt', 'updatedAt'
-              ])
-            )
-          );
-        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
-      }
-
-      // 2. Sajilo Expiry Keeper Items Subcollection
+      // 1. Sajilo Expiry Keeper Items Subcollection
       match /keeperItems/{itemId} {
         allow get: if isValidId(userId) && isValidId(itemId) && (isOwner(userId) || isAdmin());
         allow list: if isVerified() && existing().ownerId == request.auth.uid;
@@ -362,7 +302,7 @@ service cloud.firestore {
             (
               isOwner(userId) &&
               incoming().diff(existing()).affectedKeys().hasOnly([
-                'title', 'category', 'documentNumber', 'expiryDateAd', 'expiryDateBs',
+                'title', 'category', 'expiryDateAd', 'expiryDateBs',
                 'remindDaysBefore', 'notes', 'version', 'deviceId', 'idempotencyKey',
                 'deleted', 'clientUpdatedAt', 'updatedAt'
               ])

@@ -13,7 +13,11 @@ import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { ConflictResolutionModal } from './components/common/ConflictResolutionModal';
 import { AdminUser } from './types';
-import { logoutAdminAsync } from './utils/superAdminAuth';
+import {
+  authenticateAdminWithFirebaseToken,
+  logoutAdminAsync,
+  OWNER_ADMIN_EMAIL,
+} from './utils/superAdminAuth';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import { SyncAuthProvider, useSyncAuth } from './context/SyncAuthContext';
@@ -51,7 +55,7 @@ const EmiCalculatorView = lazy(() => import('./components/finance/EmiCalculatorV
 const ReceiptScannerView = lazy(() => import('./components/finance/ReceiptScannerView').then(m => ({ default: m.ReceiptScannerView })));
 const CalendarBsAdView = lazy(() => import('./components/utilities/CalendarBsAdView').then(m => ({ default: m.CalendarBsAdView })));
 const BluebookTaxView = lazy(() => import('./components/documents/BluebookTaxView').then(m => ({ default: m.BluebookTaxView })));
-const DocumentVaultView = lazy(() => import('./components/documents/DocumentVaultView').then(m => ({ default: m.DocumentVaultView })));
+const SajiloKeeperTab = lazy(() => import('./components/sajilo/SajiloKeeperTab').then(m => ({ default: m.SajiloKeeperTab })));
 const SajiloView = lazy(() => import('./components/sajilo/SajiloView').then(m => ({ default: m.SajiloView })));
 const ServicesCentralDirectory = lazy(() => import('./components/services/ServicesCentralDirectory').then(m => ({ default: m.ServicesCentralDirectory })));
 const LokSewaJobsView = lazy(() => import('./components/employment/LokSewaJobsView').then(m => ({ default: m.LokSewaJobsView })));
@@ -85,13 +89,13 @@ function SaarthiAppShell({
 }) {
   const { resolvedTheme } = useTheme();
   const {
+    firebaseUser,
     userProfile,
     setLocalUserProfile,
     signInWithGoogleToken,
     signOutAll,
     conflicts,
     resolveSyncConflict,
-    vaultDocs,
   } = useSyncAuth();
   const isNativeApk = isNativeAndroidShell();
   const isApkOAuthRelayRoute =
@@ -144,25 +148,105 @@ function SaarthiAppShell({
   const [currentAdmin, setCurrentAdmin] = useState<AdminUser | null>(null);
   const [isAdminLoginModalOpen, setIsAdminLoginModalOpen] = useState(false);
 
+  // Pre-warm passwordless owner admin session whenever platform owner signs in with Google
+  useEffect(() => {
+    if (!firebaseUser || !firebaseUser.emailVerified) return;
+    if (firebaseUser.email?.toLowerCase() !== OWNER_ADMIN_EMAIL) return;
+
+    let cancelled = false;
+    void firebaseUser.getIdToken().then(async (idToken) => {
+      if (!idToken || cancelled) return;
+      const res = await authenticateAdminWithFirebaseToken(idToken);
+      if (!cancelled && res.authenticated && res.userProfile) {
+        setCurrentAdmin({
+          id: res.userProfile.id,
+          name: res.userProfile.name,
+          email: res.userProfile.email,
+          role: res.userProfile.role,
+          department: res.userProfile.department,
+          lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 16),
+          status: 'Active',
+          permissions: res.userProfile.permissions,
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [firebaseUser]);
+
+  const openOwnerAdminGateway = async () => {
+    if (currentAdmin && currentAdmin.email?.toLowerCase() === OWNER_ADMIN_EMAIL) {
+      setIsAdminLoggedIn(true);
+      setIsAdminLoginModalOpen(false);
+      return;
+    }
+    if (
+      firebaseUser &&
+      firebaseUser.emailVerified &&
+      firebaseUser.email?.toLowerCase() === OWNER_ADMIN_EMAIL
+    ) {
+      try {
+        const idToken = await firebaseUser.getIdToken();
+        const res = await authenticateAdminWithFirebaseToken(idToken);
+        if (res.authenticated && res.userProfile) {
+          setCurrentAdmin({
+            id: res.userProfile.id,
+            name: res.userProfile.name,
+            email: res.userProfile.email,
+            role: res.userProfile.role,
+            department: res.userProfile.department,
+            lastLogin: new Date().toISOString().replace('T', ' ').substring(0, 16),
+            status: 'Active',
+            permissions: res.userProfile.permissions,
+          });
+          setIsAdminLoggedIn(true);
+          setIsAdminLoginModalOpen(false);
+          return;
+        }
+      } catch {
+        // fall through to 1-tap Google modal
+      }
+    }
+    setIsAdminLoginModalOpen(true);
+  };
+
   // Native Android APK OAuth Deep Link + Hardware Back Navigation Stack
   useEffect(() => {
     if (!isNativeApk) return;
 
-    const urlListenerPromise = CapApp.addListener('appUrlOpen', ({ url }) => {
+    const handleAuthDeepLink = (url?: string | null) => {
       if (!url || !url.startsWith('com.sdxbyte.saarthi://auth')) return;
       void closeExternalBrowser();
       try {
         const parsed = new URL(url);
         const token = parsed.searchParams.get('googleIdToken');
-        if (token) {
-          void signInWithGoogleToken(token).then(() => {
-            triggerHaptic('success');
-            setIsAuthModalOpen(false);
-          });
+        const accessToken = parsed.searchParams.get('googleAccessToken');
+        if (token || accessToken) {
+          void signInWithGoogleToken(token, accessToken)
+            .then(() => {
+              triggerHaptic('success');
+              setIsAuthModalOpen(false);
+            })
+            .catch((err) => {
+              console.error('APK Google deep-link sign-in failed:', err);
+            });
         }
       } catch {
         // Ignore malformed deep link
       }
+    };
+
+    void CapApp.getLaunchUrl()
+      .then((launch) => {
+        if (launch?.url) {
+          handleAuthDeepLink(launch.url);
+        }
+      })
+      .catch(() => {});
+
+    const urlListenerPromise = CapApp.addListener('appUrlOpen', ({ url }) => {
+      handleAuthDeepLink(url);
     });
 
     const backListenerPromise = CapApp.addListener('backButton', () => {
@@ -223,10 +307,10 @@ function SaarthiAppShell({
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       if (params.get('admin') === 'true' || window.location.hash === '#admin') {
-        setIsAdminLoginModalOpen(true);
+        void openOwnerAdminGateway();
       }
     }
-  }, []);
+  }, [firebaseUser, currentAdmin]);
 
   useEffect(() => {
     const handleKeyShortcut = (e: KeyboardEvent) => {
@@ -241,12 +325,12 @@ function SaarthiAppShell({
         setIsSajiloTrayOpen((prev) => !prev);
       } else if (e.altKey && e.shiftKey && e.key.toLowerCase() === 'a') {
         e.preventDefault();
-        setIsAdminLoginModalOpen(true);
+        void openOwnerAdminGateway();
       }
     };
     window.addEventListener('keydown', handleKeyShortcut);
     return () => window.removeEventListener('keydown', handleKeyShortcut);
-  }, []);
+  }, [firebaseUser, currentAdmin]);
 
   const handleSelectModule = (moduleId: string) => {
     switch (moduleId) {
@@ -278,9 +362,10 @@ function SaarthiAppShell({
         setActiveTab('fuel');
         break;
       case 'secure-vault':
-      case 'citizenship-passport':
-      case 'nid-tracker':
-        setActiveTab('vault');
+      case 'expiry-tracker':
+      case 'expiry':
+      case 'keeper':
+        setActiveTab('expiry');
         break;
       case 'bluebook-tax':
       case 'driving-license':
@@ -601,7 +686,7 @@ function SaarthiAppShell({
                   backLabel="Back to Tools"
                   onNavigateTab={setActiveTab}
                   relatedLinks={[
-                    { label: 'Document Vault', tab: 'vault' },
+                    { label: 'Expiry Tracker', tab: 'expiry' },
                     { label: 'Bikram Sambat Calendar', tab: 'calendar' },
                   ]}
                 >
@@ -632,10 +717,10 @@ function SaarthiAppShell({
                 </DetailViewWrapper>
               )}
 
-              {activeTab === 'vault' && (
+              {(activeTab === 'expiry' || activeTab === 'vault') && (
                 <DetailViewWrapper
-                  title="Citizen Digital Document Vault"
-                  subtitle="Offline-first personal storage synced with your unified SAARTHI cloud account."
+                  title="Expiry Tracker & Renewal Alerts"
+                  subtitle="Track upcoming expiry dates with whatever details you provide — SAARTHI never stores your documents."
                   category="Tools"
                   sourceName="IndexedDB + Cloud Firestore"
                   backTab="tools"
@@ -646,10 +731,9 @@ function SaarthiAppShell({
                     { label: 'About SAARTHI', tab: 'about' },
                   ]}
                 >
-                  <DocumentVaultView
+                  <SajiloKeeperTab
                     currentLang={currentLang}
-                    userProfile={userProfile}
-                    onOpenAuthModal={() => setIsAuthModalOpen(true)}
+                    devanagariNumerals={devanagariNumerals}
                   />
                 </DetailViewWrapper>
               )}
@@ -853,7 +937,7 @@ function SaarthiAppShell({
           <EditorialFooter
             currentLang={currentLang}
             onNavigateTab={setActiveTab}
-            onOpenAdminModal={() => setIsAdminLoginModalOpen(true)}
+            onOpenAdminModal={() => void openOwnerAdminGateway()}
           />
         )}
         </div>
@@ -899,7 +983,6 @@ function SaarthiAppShell({
               }}
               currentLang={currentLang}
               theme={resolvedTheme}
-              vaultDocCount={vaultDocs.length}
             />
           )}
 

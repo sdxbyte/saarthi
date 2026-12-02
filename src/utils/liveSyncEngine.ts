@@ -302,7 +302,8 @@ class LiveSyncCoordinator {
       });
       latencyMs = Math.max(1, Date.now() - startMs);
 
-      if (apiRes.ok) {
+      const contentType = apiRes.headers.get('content-type') || '';
+      if (apiRes.ok && contentType.includes('application/json')) {
         const data = await apiRes.json();
         connected = true;
         serverTimeIso = data.serverTimeIso || new Date().toISOString();

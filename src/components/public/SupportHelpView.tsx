@@ -11,7 +11,7 @@ interface SupportHelpViewProps {
 export const SupportHelpView: React.FC<SupportHelpViewProps> = ({ currentLang, theme, onNavigateTab }) => {
   const isDark = theme === 'dark';
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeCategory, setActiveCategory] = useState<'all' | 'complaints' | 'tax' | 'vault' | 'account'>('all');
+  const [activeCategory, setActiveCategory] = useState<'all' | 'complaints' | 'tax' | 'expiry' | 'account'>('all');
 
   // Help desk submission form
   const [subject, setSubject] = useState('');
@@ -91,9 +91,9 @@ export const SupportHelpView: React.FC<SupportHelpViewProps> = ({ currentLang, t
       cat: 'complaints',
     },
     {
-      q: 'Is my Citizenship/Passport data safe in the Document Vault?',
-      a: 'Yes. All vault records are protected with client-side encryption. Credentials are stored securely on your browser device and never exposed publicly.',
-      cat: 'vault',
+      q: 'Does SAARTHI store my Citizenship, Passport, or ID documents?',
+      a: 'No. SAARTHI does not store any user documents, ID numbers, or document scans. The Expiry Tracker only saves the title, expiry date, and custom notes you choose to enter.',
+      cat: 'expiry',
     },
     {
       q: 'How accurate are the Tax & EMI Calculators?',
@@ -139,7 +139,7 @@ export const SupportHelpView: React.FC<SupportHelpViewProps> = ({ currentLang, t
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search help topics (e.g., tax calculator, complaint tracking, vault security)..."
+            placeholder="Search help topics (e.g., tax calculator, complaint tracking, expiry reminders)..."
             className={`w-full pl-10 pr-4 py-3 border rounded-2xl text-xs focus:outline-none focus:border-sky-500 ${
               isDark
                 ? 'bg-slate-950 border-slate-800 text-white placeholder-slate-500'
@@ -161,7 +161,7 @@ export const SupportHelpView: React.FC<SupportHelpViewProps> = ({ currentLang, t
 
             {/* Category Filter Pills */}
             <div className="flex gap-1 overflow-x-auto text-[11px]">
-              {(['all', 'complaints', 'tax', 'vault', 'account'] as const).map((cat) => (
+              {(['all', 'complaints', 'tax', 'expiry', 'account'] as const).map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setActiveCategory(cat)}

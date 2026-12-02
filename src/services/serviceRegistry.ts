@@ -60,27 +60,27 @@ export const PRIMARY_CATEGORIES: PrimaryCategory[] = [
   },
   {
     id: 'documents',
-    title: 'Documents & Vehicles',
-    titleNp: 'कागजात तथा सवारी भल्ट',
-    description: 'Encrypted document vault, e-Passport, NID, and Bluebook vehicle tax manager.',
-    descriptionNp: 'सुरक्षित डिजिटल भल्ट, राहदानी, NID र ब्लुबुक सवारी कर।',
-    iconName: 'Lock',
-    route: 'vault',
-    badge: 'Vault',
+    title: 'Expiry & Vehicles',
+    titleNp: 'म्याद ट्र्याकर तथा सवारी',
+    description: 'Expiry date reminders (no documents stored) and Bluebook vehicle tax manager.',
+    descriptionNp: 'कुनै पनि कागजात भण्डारण बिना म्याद रिमाइन्डर र ब्लुबुक सवारी कर।',
+    iconName: 'Clock',
+    route: 'expiry',
+    badge: 'Expiry',
     subcategories: [
       {
-        id: 'digital_vault',
-        title: 'Encrypted Vault & Identity',
-        titleNp: 'सुरक्षित भल्ट र नागरिकता',
-        description: 'Store documents locally, track e-Passport & National ID NID status.',
-        descriptionNp: 'नागरिकता, राहदानी र NID ट्र्याकर।',
-        iconName: 'ShieldCheck',
+        id: 'expiry_tracker',
+        title: 'Expiry Tracker & Reminders',
+        titleNp: 'म्याद ट्र्याकर र रिमाइन्डर',
+        description: 'Track upcoming expiry dates with whatever details you provide — zero documents stored.',
+        descriptionNp: 'तपाईँले दिएको विवरण अनुसार म्याद सकिने मिति ट्र्याक गर्नुहोस्।',
+        iconName: 'Clock',
       },
       {
         id: 'vehicle_license',
         title: 'Vehicle Tax & Bluebook',
         titleNp: 'सवारी कर र ब्लुबुक',
-        description: 'Provincial vehicle tax, renewal reminders & license print status.',
+        description: 'Provincial vehicle tax, renewal deadlines & license status links.',
         descriptionNp: 'सवारी कर, ब्लुबुक नवीकरण र लाइसेन्स स्थिति।',
         iconName: 'Car',
       },
@@ -237,21 +237,21 @@ export const SERVICE_DEFINITIONS: ServiceDefinition[] = [
     subViewId: 'tax-calc',
     tags: ['tax', 'income', 'salary', 'ird', 'pan', 'emi', 'loan', 'interest', 'receipt', 'expense', 'budget'],
   },
-  // 4. Encrypted Digital Vault & Citizen Identity
+  // 4. Expiry Tracker & Renewal Alerts
   {
-    id: 'secure-vault',
+    id: 'expiry-tracker',
     number: 4,
-    title: 'Encrypted Vault & Identity Suite',
-    titleNp: 'सुरक्षित डिजिटल भल्ट र नागरिकता',
+    title: 'Expiry Tracker & Renewal Alerts',
+    titleNp: 'म्याद ट्र्याकर र नवीकरण रिमाइन्डर',
     parentCategory: 'documents',
-    subcategory: 'digital_vault',
-    description: 'Store Citizenship, e-Passport, PAN & Certificates locally. Track e-Passport & National ID (NID).',
-    descriptionNp: 'नागरिकता, राहदानी, NID र शैक्षिक प्रमाणपत्रको सुरक्षित डिजिटल भल्ट।',
-    iconName: 'Lock',
-    badge: 'Vault',
-    targetTab: 'vault',
-    subViewId: 'secure-vault',
-    tags: ['vault', 'documents', 'citizenship', 'passport', 'nid', 'national id', 'pan', 'encryption', 'dao'],
+    subcategory: 'expiry_tracker',
+    description: 'Track upcoming expiry dates using whatever free-form details you enter — zero documents or citizen IDs stored.',
+    descriptionNp: 'कुनै पनि कागजात वा परिचय नम्बर भण्डारण नगरी म्याद सकिने मिति र नवीकरण रिमाइन्डर ट्र्याक गर्नुहोस्।',
+    iconName: 'Clock',
+    badge: 'Expiry',
+    targetTab: 'expiry',
+    subViewId: 'expiry-tracker',
+    tags: ['expiry', 'reminder', 'renewal', 'keeper', 'deadline', 'insurance', 'warranty', 'subscription', 'bluebook'],
   },
   // 5. DOTM Driving License & Vehicle Hub
   {
@@ -498,10 +498,10 @@ export function getRecentServiceIds(): string[] {
   if (typeof window === 'undefined') return [];
   try {
     const stored = localStorage.getItem(RECENT_SERVICES_KEY);
-    if (!stored) return ['nepse-market', 'tax-calculator', 'secure-vault', 'bluebook-tax'];
+    if (!stored) return ['nepse-market', 'tax-calculator', 'expiry-tracker', 'bluebook-tax'];
     return JSON.parse(stored);
   } catch {
-    return ['nepse-market', 'tax-calculator', 'secure-vault', 'bluebook-tax'];
+    return ['nepse-market', 'tax-calculator', 'expiry-tracker', 'bluebook-tax'];
   }
 }
 

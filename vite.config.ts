@@ -18,8 +18,8 @@ export default defineConfig(() => {
   return {
     define: {
       __SAARTHI_APP_VERSION__: JSON.stringify(pkgVersion),
-      __SAARTHI_BUILD_NUMBER__: JSON.stringify(process.env.VITE_APP_BUILD_NUMBER || '0'),
-      __SAARTHI_BUILD_SHA__: JSON.stringify(process.env.VITE_APP_COMMIT_SHA || ''),
+      __SAARTHI_BUILD_NUMBER__: JSON.stringify('0'),
+      __SAARTHI_BUILD_SHA__: JSON.stringify(''),
       __SAARTHI_BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     },
     plugins: [

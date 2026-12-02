@@ -19,7 +19,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({ currentLang, theme = '
       items: [
         'Unified Civic & FinTech Platform (NEPSE, Tax, Bluebook, Lok Sewa, e-PAN)',
         'SAARTHI Smart Digital Guidance & Rules Engine',
-        'Secure Vault & Document Verification System',
+        'Sajilo Expiry Tracker & Reminder System (Zero Document Storage)',
         'Developer Command Center & GitHub Automated Backups',
       ],
     },

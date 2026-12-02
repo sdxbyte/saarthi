@@ -30,7 +30,6 @@ export const UserManagementView: React.FC = () => {
   const [newName, setNewName] = useState('');
   const [newRole, setNewRole] = useState<'Admin' | 'Moderator' | 'Support'>('Admin');
   const [newDepartment, setNewDepartment] = useState('');
-  const [newPassword, setNewPassword] = useState('');
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
@@ -56,17 +55,12 @@ export const UserManagementView: React.FC = () => {
       setFormError('Department is required.');
       return;
     }
-    if (!newPassword || newPassword.length < 6) {
-      setFormError('Password must be at least 6 characters.');
-      return;
-    }
 
-    const created = addDelegatedAdmin({
+    addDelegatedAdmin({
       usernameOrEmail: newUsername.trim(),
       name: newName.trim(),
       role: newRole,
       department: newDepartment.trim(),
-      passwordHashOrPlain: newPassword,
       status: 'Active',
     });
 
@@ -75,7 +69,6 @@ export const UserManagementView: React.FC = () => {
     setNewUsername('');
     setNewName('');
     setNewDepartment('');
-    setNewPassword('');
     setTimeout(() => {
       setIsProvisionModalOpen(false);
       setFormSuccess('');
@@ -347,18 +340,6 @@ export const UserManagementView: React.FC = () => {
                     required
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1">Assign Initial Password</label>
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                  className="w-full px-3.5 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-amber-500"
-                  required
-                />
               </div>
 
               <div className="pt-2 flex justify-end gap-3">

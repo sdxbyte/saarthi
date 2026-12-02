@@ -15,7 +15,6 @@ export function isNativeAndroidShell(): boolean {
   } catch {
     // Ignore bridge lookup issues
   }
-  if (import.meta.env.VITE_IS_NATIVE_APK === 'true') return true;
   const proto = window.location?.protocol || '';
   const host = window.location?.hostname || '';
   if (proto === 'capacitor:') return true;
@@ -26,14 +25,13 @@ export function isNativeAndroidShell(): boolean {
 /**
  * Resolves the authoritative backend server origin.
  * - Website / dev browser: '' (uses same-origin /api/*)
- * - Standalone Capacitor APK: 'https://saarthi.dpdns.org' (or VITE_API_BASE_URL override)
+ * - Standalone Capacitor APK: 'https://saarthi.dpdns.org'
  */
 export function getApiBaseUrl(): string {
-  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/$/, '');
   if (isNativeAndroidShell()) {
-    return configured || DEFAULT_PRODUCTION_API_BASE;
+    return DEFAULT_PRODUCTION_API_BASE;
   }
-  return configured;
+  return '';
 }
 
 export function resolveApiUrl(inputUrl: string): string {

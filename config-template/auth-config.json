@@ -1,7 +1,7 @@
 {
-  "authProvider": "SAARTHI Native RBAC / Session Token",
+  "authProvider": "Firebase Google Auth (Passwordless Owner Verification)",
   "ownerEmail": "sudipadhikari8107@gmail.com",
   "roles": ["CITIZEN", "OFFICIAL", "ADMIN", "DEVELOPER"],
-  "developerAccessPinRequired": true,
+  "developerAccessPinRequired": false,
   "sessionDurationHours": 24
 }

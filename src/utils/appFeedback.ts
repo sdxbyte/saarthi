@@ -92,7 +92,7 @@ const SCREEN_META_MAP: Record<string, TabScreenMeta> = {
   emi: { titleEn: 'Loan EMI Calc', titleNe: 'ऋण ई.एम.आई.', parentTab: 'finance' },
   receipt: { titleEn: 'Receipt Ledger', titleNe: 'खर्च रसिद', parentTab: 'finance' },
   bluebook: { titleEn: 'Bluebook Tax', titleNe: 'ब्लुबुक कर', parentTab: 'tools' },
-  vault: { titleEn: 'Document Vault', titleNe: 'डिजिटल भल्ट', parentTab: 'tools' },
+  expiry: { titleEn: 'Expiry Tracker', titleNe: 'म्याद ट्र्याकर', parentTab: 'tools' },
   sajilo: { titleEn: 'Sajilo & FM Radio', titleNe: 'सजिलो र रेडियो', parentTab: 'home' },
   loksewa: { titleEn: 'Lok Sewa & Jobs', titleNe: 'लोक सेवा सूचना', parentTab: 'services' },
   devtrack: { titleEn: 'DevTrack Projects', titleNe: 'विकास परियोजना', parentTab: 'services' },

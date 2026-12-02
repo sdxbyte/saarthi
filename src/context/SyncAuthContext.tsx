@@ -15,14 +15,9 @@ import {
   handleFirestoreError,
   isFirebaseConfigured,
   OperationType,
-  reloadCurrentFirebaseUser,
-  resendVerificationForCurrentUser,
-  sendFirebasePasswordReset,
-  signInWithEmailAccount,
   signInWithGoogleAccount,
   signInWithGoogleCredentialToken,
   signOutFirebaseAccount,
-  signUpWithEmailAccount,
 } from '../lib/firebase';
 import {
   offlineDb,
@@ -42,10 +37,9 @@ import {
   subscribeToUserProfile,
   syncEngine,
 } from '../services/syncEngine';
-import { UserProfile, VaultDocument } from '../types';
+import { UserProfile } from '../types';
 import { KeeperItem } from '../types/sajiloTypes';
 import {
-  getActiveCitizenSession,
   logoutCitizen,
   setActiveCitizenSession,
 } from '../utils/citizenAuthStore';
@@ -77,26 +71,18 @@ interface SyncAuthContextValue {
   isCloudSyncVerified: boolean;
   userProfile: UserProfile;
   setLocalUserProfile: (profile: UserProfile) => void;
-  signInGoogle: () => Promise<{ launchedExternalBrowser?: boolean } | void>;
-  signInWithGoogleToken: (idToken: string) => Promise<void>;
-  signInEmail: (email: string, password: string) => Promise<void>;
-  signUpEmail: (email: string, password: string, displayName?: string) => Promise<void>;
-  sendPasswordReset: (email: string) => Promise<void>;
-  resendVerificationEmail: () => Promise<void>;
-  refreshVerificationStatus: () => Promise<boolean>;
+  signInGoogle: () => Promise<{ launchedExternalBrowser?: boolean; redirected?: boolean } | void>;
+  signInWithGoogleToken: (idToken?: string | null, accessToken?: string | null) => Promise<void>;
   signOutAll: () => Promise<void>;
   syncStatus: SixStateSyncStatus;
   pendingCount: number;
   conflicts: SyncConflictRecord[];
   lastSyncedAtIso: string | null;
   syncError: string | null;
-  vaultDocs: VaultDocument[];
   keeperItems: KeeperItem[];
   savedItems: SavedItem[];
   linkedDevices: LinkedDeviceInfo[];
   hasPendingLegacyMigration: boolean;
-  upsertVaultDoc: (docItem: VaultDocument) => Promise<void>;
-  deleteVaultDoc: (id: string) => Promise<void>;
   upsertKeeperItem: (item: KeeperItem) => Promise<void>;
   deleteKeeperItem: (id: string) => Promise<void>;
   toggleSavedItem: (item: SavedItem) => Promise<void>;
@@ -106,7 +92,7 @@ interface SyncAuthContextValue {
     strategy: 'keep_local' | 'keep_remote' | 'merge_both'
   ) => Promise<void>;
   triggerManualSync: () => Promise<void>;
-  runLegacyMigration: () => Promise<{ vaultMigrated: number; keeperMigrated: number }>;
+  runLegacyMigration: () => Promise<{ keeperMigrated: number }>;
   downloadPreMigrationBackup: () => void;
   exportAllUserDataJson: () => string;
   revokeLinkedDevice: (deviceId: string) => Promise<void>;
@@ -133,21 +119,10 @@ export const SyncAuthProvider: React.FC<{
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
 
-  const [userProfile, setUserProfile] = useState<UserProfile>(() => {
-    try {
-      const active = getActiveCitizenSession();
-      if (active) return active;
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const saved = window.localStorage.getItem('saarthi_user_profile');
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (parsed && typeof parsed.isLoggedIn === 'boolean') return parsed;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return { name: '', email: '', isLoggedIn: false };
+  const [userProfile, setUserProfile] = useState<UserProfile>({
+    name: '',
+    email: '',
+    isLoggedIn: false,
   });
 
   const [syncStatus, setSyncStatus] = useState<SixStateSyncStatus>(
@@ -158,7 +133,6 @@ export const SyncAuthProvider: React.FC<{
   const [lastSyncedAtIso, setLastSyncedAtIso] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
 
-  const [vaultDocs, setVaultDocs] = useState<VaultDocument[]>([]);
   const [keeperItems, setKeeperItems] = useState<KeeperItem[]>([]);
   const [savedItems, setSavedItems] = useState<SavedItem[]>([]);
   const [linkedDevices, setLinkedDevices] = useState<LinkedDeviceInfo[]>([]);
@@ -168,14 +142,12 @@ export const SyncAuthProvider: React.FC<{
 
   const refreshFromOfflineDb = useCallback(async () => {
     try {
-      const [v, k, s, c, statusSnap] = await Promise.all([
-        offlineDb.listEntities<VaultDocument>('vaultDocs'),
+      const [k, s, c, statusSnap] = await Promise.all([
         offlineDb.listEntities<KeeperItem>('keeperItems'),
         offlineDb.listEntities<SavedItem>('savedItems'),
         offlineDb.listConflicts(),
         syncEngine.getStatusSnapshot(isOnline),
       ]);
-      setVaultDocs(v.map((r) => r.data));
       setKeeperItems(k.map((r) => r.data));
       setSavedItems(s.map((r) => r.data));
       setConflicts(c);
@@ -288,7 +260,6 @@ export const SyncAuthProvider: React.FC<{
           ...prev,
           ...nextProfile,
           phone: prev.phone,
-          nagarikId: prev.nagarikId,
         }));
         setActiveCitizenSession(nextProfile);
 
@@ -304,16 +275,9 @@ export const SyncAuthProvider: React.FC<{
           setSyncError(null);
           const appVer =
             typeof __SAARTHI_APP_VERSION__ !== 'undefined' ? __SAARTHI_APP_VERSION__ : '1.0.0';
-          const sessionInfo = await registerCurrentDeviceSession(
-            fbUser.uid,
-            appVer,
-            isOnline ? 'synced' : 'offline'
-          );
-          if (sessionInfo.revoked) {
-            await handleDeviceRevoked();
-            return;
-          }
 
+          // Ensure /users/{uid} root profile exists FIRST before registering subcollections
+          // (firestore.rules requires userProfileExists(userId) for /devices/{deviceId} creation)
           const hydrated = await ensureUserRootDocument(fbUser.uid, {
             email: nextProfile.email,
             displayName: nextProfile.name,
@@ -327,11 +291,20 @@ export const SyncAuthProvider: React.FC<{
               ...nextProfile,
               name: hydrated.displayName || nextProfile.name,
               phone: hydrated.phone,
-              nagarikId: hydrated.nagarikId,
               avatarUrl: hydrated.photoUrl || nextProfile.avatarUrl,
             };
             setUserProfile((prev) => ({ ...prev, ...mergedProfile }));
             setActiveCitizenSession(mergedProfile);
+          }
+
+          const sessionInfo = await registerCurrentDeviceSession(
+            fbUser.uid,
+            appVer,
+            isOnline ? 'synced' : 'offline'
+          );
+          if (sessionInfo.revoked) {
+            await handleDeviceRevoked();
+            return;
           }
 
           const devices = await listUserDevicesFromCloud(fbUser.uid);
@@ -352,7 +325,6 @@ export const SyncAuthProvider: React.FC<{
                 isLoggedIn: true,
                 name: remoteProf.displayName || prev.name,
                 phone: remoteProf.phone ?? prev.phone,
-                nagarikId: remoteProf.nagarikId ?? prev.nagarikId,
                 avatarUrl: remoteProf.photoUrl || prev.avatarUrl,
               };
               setActiveCitizenSession(updated);
@@ -406,7 +378,6 @@ export const SyncAuthProvider: React.FC<{
           email: profile.email,
           displayName: profile.name,
           phone: profile.phone,
-          nagarikId: profile.nagarikId,
           photoUrl: profile.avatarUrl,
           preferredTheme,
           preferredLang,
@@ -422,50 +393,17 @@ export const SyncAuthProvider: React.FC<{
     if (res?.launchedExternalBrowser) {
       return { launchedExternalBrowser: true };
     }
+    if (res?.redirected) {
+      return { redirected: true };
+    }
   }, []);
 
-  const signInWithGoogleToken = useCallback(async (idToken: string) => {
-    await signInWithGoogleCredentialToken(idToken);
-  }, []);
-
-  const signInEmail = useCallback(async (email: string, password: string) => {
-    await signInWithEmailAccount(email, password);
-  }, []);
-
-  const signUpEmail = useCallback(
-    async (email: string, password: string, displayName?: string) => {
-      await signUpWithEmailAccount(email, password, displayName);
+  const signInWithGoogleToken = useCallback(
+    async (idToken?: string | null, accessToken?: string | null) => {
+      await signInWithGoogleCredentialToken(idToken, accessToken);
     },
     []
   );
-
-  const sendPasswordReset = useCallback(async (email: string) => {
-    await sendFirebasePasswordReset(email);
-  }, []);
-
-  const resendVerificationEmail = useCallback(async () => {
-    await resendVerificationForCurrentUser();
-  }, []);
-
-  const refreshVerificationStatus = useCallback(async () => {
-    const updated = await reloadCurrentFirebaseUser();
-    if (!updated) return false;
-    setFirebaseUser({ ...updated } as User);
-    if (updated.emailVerified) {
-      setSyncError(null);
-      await ensureUserRootDocument(updated.uid, {
-        email: updated.email || '',
-        displayName: updated.displayName || updated.email?.split('@')[0] || 'SAARTHI Citizen',
-        photoUrl: updated.photoURL || undefined,
-        preferredTheme,
-        preferredLang,
-        devanagariNumerals,
-      });
-      await syncEngine.flushOutbox(updated.uid);
-      await refreshFromOfflineDb();
-    }
-    return Boolean(updated.emailVerified);
-  }, [devanagariNumerals, preferredLang, preferredTheme, refreshFromOfflineDb]);
 
   const signOutAll = useCallback(async () => {
     try {
@@ -485,22 +423,6 @@ export const SyncAuthProvider: React.FC<{
       }
     }
   }, []);
-
-  const upsertVaultDoc = useCallback(
-    async (docItem: VaultDocument) => {
-      await syncEngine.queueUpsert('vaultDocs', docItem.id, docItem, activeCloudUid);
-      await refreshFromOfflineDb();
-    },
-    [activeCloudUid, refreshFromOfflineDb]
-  );
-
-  const deleteVaultDoc = useCallback(
-    async (id: string) => {
-      await syncEngine.queueDelete('vaultDocs', id, activeCloudUid);
-      await refreshFromOfflineDb();
-    },
-    [activeCloudUid, refreshFromOfflineDb]
-  );
 
   const upsertKeeperItem = useCallback(
     async (item: KeeperItem) => {
@@ -602,7 +524,6 @@ export const SyncAuthProvider: React.FC<{
           name: userProfile.name,
           email: userProfile.email,
         },
-        vaultDocs,
         keeperItems,
         savedItems,
         linkedDevices,
@@ -611,7 +532,7 @@ export const SyncAuthProvider: React.FC<{
       null,
       2
     );
-  }, [conflicts, firebaseUser?.uid, keeperItems, linkedDevices, savedItems, userProfile.email, userProfile.name, vaultDocs]);
+  }, [conflicts, firebaseUser?.uid, keeperItems, linkedDevices, savedItems, userProfile.email, userProfile.name]);
 
   const revokeLinkedDevice = useCallback(
     async (deviceId: string) => {
@@ -645,24 +566,16 @@ export const SyncAuthProvider: React.FC<{
       setLocalUserProfile,
       signInGoogle,
       signInWithGoogleToken,
-      signInEmail,
-      signUpEmail,
-      sendPasswordReset,
-      resendVerificationEmail,
-      refreshVerificationStatus,
       signOutAll,
       syncStatus,
       pendingCount,
       conflicts,
       lastSyncedAtIso,
       syncError,
-      vaultDocs,
       keeperItems,
       savedItems,
       linkedDevices,
       hasPendingLegacyMigration,
-      upsertVaultDoc,
-      deleteVaultDoc,
       upsertKeeperItem,
       deleteKeeperItem,
       toggleSavedItem,
@@ -678,7 +591,6 @@ export const SyncAuthProvider: React.FC<{
       authReady,
       conflicts,
       deleteKeeperItem,
-      deleteVaultDoc,
       downloadPreMigrationBackup,
       exportAllUserDataJson,
       firebaseUser,
@@ -688,28 +600,21 @@ export const SyncAuthProvider: React.FC<{
       lastSyncedAtIso,
       linkedDevices,
       pendingCount,
-      refreshVerificationStatus,
-      resendVerificationEmail,
       revokeLinkedDevice,
       resolveSyncConflict,
       runLegacyMigration,
       savedItems,
-      sendPasswordReset,
       setLocalUserProfile,
-      signInEmail,
       signInGoogle,
       signInWithGoogleToken,
       signOutAll,
-      signUpEmail,
       syncError,
       syncStatus,
       toggleSavedItem,
       triggerManualSync,
       upsertKeeperItem,
       upsertSavedItemRecord,
-      upsertVaultDoc,
       userProfile,
-      vaultDocs,
     ]
   );
 

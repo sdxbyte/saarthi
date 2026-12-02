@@ -292,7 +292,7 @@ export const NotificationCenterView: React.FC = () => {
               <span>Email Notification Routing & Event Toggles</span>
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
-              Configure automatic email dispatch categories. Admin email credentials exist only in secure backend environment variables.
+              Configure automatic email dispatch categories and platform owner notification preferences.
             </p>
           </div>
 

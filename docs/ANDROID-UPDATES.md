@@ -3,12 +3,12 @@
 ## 1. Capacitor 7 Native App Experience (`com.sdxbyte.saarthi`)
 
 Configured via `/capacitor.config.ts`:
-- `webDir`: `'dist'` — APK bundles offline-capable Vite web assets locally so core features (`Document Vault`, `Sajilo Keeper`, `BS/AD Calendar`, `Tax/Bluebook/EMI calculators`, `Offline Outbox`) launch and operate immediately with **zero internet**.
+- `webDir`: `'dist'` — APK bundles offline-capable Vite web assets locally so core features (`Expiry Tracker`, `Sajilo Keeper`, `BS/AD Calendar`, `Tax/Bluebook/EMI calculators`, `Offline Outbox`) launch and operate immediately with **zero internet**.
 - **Native App UI (`isNativeAndroidShell()`)**:
   - Uses a unified Material 3 TopAppBar with sub-screen Back button & dynamic title, Android hardware Back navigation (`MainActivity.java`), Android status/navigation bar Light/Dark color sync (`setSystemBarsTheme`), tactile haptic feedback (`appFeedback.ts`), and hides marketing website headers/footers.
-  - Opens directly to an app-first Mobile Launcher (live Kathmandu clock & dual-date, search bar, swipeable NRB/Gold/NEPSE/Fuel strip, 4-column quick app grid, 1-tap Live Nepali FM Radio player, and Offline Vault card).
+  - Opens directly to an app-first Mobile Launcher (live Kathmandu clock & dual-date, search bar, swipeable NRB/Gold/NEPSE/Fuel strip, 4-column quick app grid, 1-tap Live Nepali FM Radio player, and Expiry Tracker quick access).
 - **Real-Time Server Synchronization (`src/utils/apiClient.ts`)**: `installUniversalApiFetch()` routes relative `/api/*` requests over HTTPS to `https://saarthi.dpdns.org` with `X-Saarthi-Client: android-apk`.
-- **Cloud User Account Sync**: Firebase Auth + Cloud Firestore syncs documents, reminders, saved shortcuts, and layout preferences identically between Website and APK.
+- **Cloud User Account Sync**: Firebase Auth + Cloud Firestore syncs expiry reminders, saved shortcuts, and layout preferences identically between Website and APK without storing personal documents.
 
 ---
 
