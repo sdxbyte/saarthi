@@ -13,23 +13,42 @@ installExternalLinkInterceptor();
 
 if (typeof window !== 'undefined') {
   // Recover cleanly once if a returning user hits an outdated lazy-loaded chunk after a new deploy
-  window.addEventListener('vite:preloadError', (event) => {
+  const recoverFromStaleChunk = () => {
     try {
-      const key = 'saarthi_chunk_reload_v1';
+      const key = 'saarthi_chunk_reload_v2';
       if (!window.sessionStorage.getItem(key)) {
         window.sessionStorage.setItem(key, String(Date.now()));
-        event.preventDefault();
+        if (typeof window.caches !== 'undefined') {
+          void window.caches
+            .keys()
+            .then((names) => Promise.all(names.map((n) => window.caches.delete(n))))
+            .catch(() => {})
+            .finally(() => {
+              window.location.reload();
+            });
+          return;
+        }
         window.location.reload();
       }
     } catch {
       // Ignore storage restrictions
     }
+  };
+
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    recoverFromStaleChunk();
   });
 
   if (!isNativeAndroidShell() && 'serviceWorker' in navigator) {
     if (import.meta.env.PROD) {
       registerSW({
         immediate: true,
+        onRegisteredSW(_swUrl, registration) {
+          if (registration) {
+            void registration.update().catch(() => {});
+          }
+        },
         onOfflineReady() {
           // Offline cache ready
         },

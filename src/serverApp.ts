@@ -146,9 +146,6 @@ app.use('/api', (req, res, next) => {
 
 // Global Security Headers (Helmet CSP, HSTS, Referrer-Policy, X-Frame-Options)
 const isVercelRuntime = fs.existsSync('/var/task');
-const frameAncestorsDirective = isVercelRuntime
-  ? ["'self'"]
-  : ["'self'", 'https://aistudio.google.com', 'https://*.google.com', 'https://*.googleusercontent.com'];
 
 app.use(
   helmet({
@@ -185,7 +182,8 @@ app.use(
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'", 'https://accounts.google.com'],
-        frameAncestors: frameAncestorsDirective,
+        frameAncestors: isVercelRuntime ? ["'self'"] : null,
+        upgradeInsecureRequests: isVercelRuntime ? [] : null,
       },
     },
     crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },

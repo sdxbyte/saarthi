@@ -461,4 +461,44 @@ describe('SAARTHI UI, Design System, Zero-Mock & Expiry Tracker Tests', () => {
       windowOpenSpy.mockRestore();
     }
   });
+
+  it('mounts full unmocked App with real Firebase, GlobalTimeProvider, and ErrorBoundary without crashing', async () => {
+    const { default: RootApp } = await import('../src/App');
+    const { ErrorBoundary } = await import('../src/components/common/ErrorBoundary');
+
+    const consoleErrors: string[] = [];
+    const errSpy = vi.spyOn(console, 'error').mockImplementation((...args: any[]) => {
+      consoleErrors.push(args.map((a) => String(a)).join(' '));
+    });
+
+    try {
+      render(
+        <ErrorBoundary>
+          <GlobalTimeProvider>
+            <RootApp />
+          </GlobalTimeProvider>
+        </ErrorBoundary>
+      );
+
+      await waitFor(
+        () => {
+          expect(screen.queryByText(/Something went wrong/i)).not.toBeInTheDocument();
+          expect(screen.getAllByText(/SAARTHI/i).length).toBeGreaterThanOrEqual(1);
+          expect(
+            screen.getByText(/Official Market & Rate Snapshot|Quick App Services/i)
+          ).toBeInTheDocument();
+        },
+        { timeout: 6000 }
+      );
+
+      // Verify ErrorBoundary did not trigger
+      expect(screen.queryByText(/An unforeseen error occurred/i)).not.toBeInTheDocument();
+      const fatalErrors = consoleErrors.filter((msg) =>
+        /Uncaught error in SAARTHI|RangeError|ReferenceError|TypeError/i.test(msg)
+      );
+      expect(fatalErrors).toEqual([]);
+    } finally {
+      errSpy.mockRestore();
+    }
+  });
 });

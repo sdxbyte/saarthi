@@ -28,7 +28,6 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         manifestFilename: 'manifest.json',
-        includeAssets: ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'offline.html', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
           id: '/',
           name: 'SAARTHI — Nepali Calendar, Finance & Utilities',
