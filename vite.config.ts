@@ -96,8 +96,11 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
           navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/\.well-known\//, /^\/__cookie_check/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
@@ -127,8 +130,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
     ],
@@ -142,12 +144,31 @@ export default defineConfig(() => {
       chunkSizeWarningLimit: 700,
       rollupOptions: {
         output: {
-          manualChunks: {
-            'vendor-react': ['react', 'react-dom'],
-            'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
-            'vendor-dates': ['nepali-date-converter', '@sbmdkl/nepali-date-converter', 'bikram-sambat'],
-            'vendor-ui': ['lucide-react', 'motion'],
-            'vendor-pdf': ['jspdf'],
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/scheduler/')
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('/node_modules/firebase/') || id.includes('/node_modules/@firebase/')) {
+              return 'vendor-firebase';
+            }
+            if (
+              id.includes('nepali-date-converter') ||
+              id.includes('bikram-sambat')
+            ) {
+              return 'vendor-dates';
+            }
+            if (id.includes('/node_modules/lucide-react/') || id.includes('/node_modules/motion/') || id.includes('/node_modules/framer-motion/')) {
+              return 'vendor-ui';
+            }
+            if (id.includes('/node_modules/jspdf/')) {
+              return 'vendor-pdf';
+            }
+            return undefined;
           },
         },
       },

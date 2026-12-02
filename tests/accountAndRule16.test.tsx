@@ -111,7 +111,9 @@ vi.mock('../src/lib/firebase', () => ({
 
 import { ThemeProvider } from '../src/context/ThemeContext';
 import { LanguageProvider } from '../src/context/LanguageContext';
+import { GlobalTimeProvider } from '../src/context/GlobalTimeContext';
 import { SyncAuthProvider, useSyncAuth } from '../src/context/SyncAuthContext';
+import App from '../src/App';
 import { AccountView } from '../src/components/account/AccountView';
 import { SajiloBazarTab } from '../src/components/sajilo/SajiloBazarTab';
 import { PublicApisHubView } from '../src/components/public-apis/PublicApisHubView';
@@ -318,5 +320,27 @@ describe('SAARTHI AccountView, Revoked Device Termination & Rule 16 Market Fallb
         screen.getByText('Official exchange rate feed is currently unavailable.')
       ).toBeInTheDocument();
     });
+  });
+
+  it('mounts root App cleanly inside GlobalTimeProvider even if /api/time returns malformed payload', async () => {
+    global.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ status: 'ok' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    ) as any;
+
+    render(
+      <GlobalTimeProvider>
+        <App />
+      </GlobalTimeProvider>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('main', { name: /Main Content Area/i })).toBeInTheDocument();
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 1150));
+    expect(screen.getByRole('main', { name: /Main Content Area/i })).toBeInTheDocument();
   });
 });

@@ -83,7 +83,8 @@ export const GlobalTimeProvider: React.FC<GlobalTimeProviderProps> = ({
 
   // Calculate synchronized Date using client clock + server time offset
   const getSynchronizedNow = useCallback(() => {
-    return new Date(Date.now() + timeOffsetMs);
+    const safeOffset = Number.isFinite(timeOffsetMs) ? timeOffsetMs : 0;
+    return new Date(Date.now() + safeOffset);
   }, [timeOffsetMs]);
 
   // Safely parse input (Date, ISO UTC string, numeric timestamp) into a Date object
@@ -109,15 +110,26 @@ export const GlobalTimeProvider: React.FC<GlobalTimeProviderProps> = ({
     try {
       setSyncMeta((prev) => ({ ...prev, syncStatus: 'syncing' }));
       const startMs = Date.now();
-      const res = await fetch('/api/time');
+      const res = await fetch('/api/time', { headers: { Accept: 'application/json' } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Unexpected non-JSON response from /api/time');
+      }
       const json = await res.json();
       const roundTripMs = Date.now() - startMs;
-      
+
+      const unixSec = Number(json?.unixTimestampSec);
+      if (!Number.isFinite(unixSec) || unixSec <= 1_000_000_000) {
+        throw new Error('Invalid unixTimestampSec in /api/time response');
+      }
+
       // Calculate server time offset taking round-trip latency into account
-      const serverUnixMs = json.unixTimestampSec * 1000 + roundTripMs / 2;
+      const serverUnixMs = unixSec * 1000 + roundTripMs / 2;
       const offset = serverUnixMs - Date.now();
-      setTimeOffsetMs(offset);
+      if (Number.isFinite(offset)) {
+        setTimeOffsetMs(offset);
+      }
 
       const lastSync = json.lastSyncTime || new Date().toISOString();
       const nextSync = json.nextSyncTime || new Date(Date.now() + 30000).toISOString();

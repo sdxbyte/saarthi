@@ -145,13 +145,14 @@ app.use('/api', (req, res, next) => {
 });
 
 // Global Security Headers (Helmet CSP, HSTS, Referrer-Policy, X-Frame-Options)
-const frameAncestorsDirective = isProd
+const isVercelRuntime = fs.existsSync('/var/task');
+const frameAncestorsDirective = isVercelRuntime
   ? ["'self'"]
   : ["'self'", 'https://aistudio.google.com', 'https://*.google.com', 'https://*.googleusercontent.com'];
 
 app.use(
   helmet({
-    frameguard: isProd ? { action: 'sameorigin' } : false,
+    frameguard: isVercelRuntime ? { action: 'sameorigin' } : false,
     hsts: isProd ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
     contentSecurityPolicy: {
@@ -196,7 +197,7 @@ app.use(
 // Explicit Permissions-Policy & Path Traversal / Sensitive Resource Blocker
 app.use((req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
-  if (isProd) {
+  if (isVercelRuntime) {
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   }
 

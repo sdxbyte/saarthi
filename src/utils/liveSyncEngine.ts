@@ -63,7 +63,12 @@ export interface SaarthiUpdaterPlugin {
   ): Promise<{ remove: () => Promise<void> }>;
 }
 
-const NativeSaarthiUpdater = registerPlugin<SaarthiUpdaterPlugin>('SaarthiUpdater');
+const globalStore = globalThis as typeof globalThis & {
+  __SAARTHI_UPDATER_PLUGIN__?: SaarthiUpdaterPlugin;
+};
+const NativeSaarthiUpdater: SaarthiUpdaterPlugin =
+  globalStore.__SAARTHI_UPDATER_PLUGIN__ ||
+  (globalStore.__SAARTHI_UPDATER_PLUGIN__ = registerPlugin<SaarthiUpdaterPlugin>('SaarthiUpdater'));
 
 export interface RemoteReleaseInfo {
   buildNumber: number | null;

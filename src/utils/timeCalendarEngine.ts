@@ -322,7 +322,8 @@ export function getCurrentTimeCalendarState(
   use24HourClock: boolean = false,
   syncMeta?: { lastSyncTime?: string; nextSyncTime?: string; syncStatus?: 'synchronized' | 'syncing' | 'error'; syncErrorText?: string | null }
 ): TimeCalendarState {
-  const date = customDate || new Date();
+  const date =
+    customDate && !Number.isNaN(customDate.getTime()) ? customDate : new Date();
   const timestampMs = date.getTime();
   const isoString = date.toISOString(); // Internal UTC canonical format!
   const utcString = date.toUTCString();  // Internal UTC string!
