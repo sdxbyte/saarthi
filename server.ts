@@ -135,7 +135,10 @@ async function startServer() {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      if (req.path.startsWith('/assets/') || req.path.startsWith('/api/')) {
+        return res.status(404).type('text/plain').send('Not Found');
+      }
+      return res.sendFile(path.join(distPath, 'index.html'));
     });
   }
 

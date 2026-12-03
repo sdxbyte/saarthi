@@ -106,7 +106,7 @@ export default defineConfig(() => {
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'saarthi-pages-cache',
-                networkTimeoutSeconds: 3,
+                networkTimeoutSeconds: 10,
                 expiration: {
                   maxEntries: 10,
                   maxAgeSeconds: 60 * 60 * 24,
