@@ -9,6 +9,7 @@ import { BENTO_GRID_CONFIG } from './components/dashboard/ModuleGrid';
 export { BENTO_GRID_CONFIG };
 
 import { ErrorBoundary, clearAppCachesAndReload, isStaleChunkError } from './components/common/ErrorBoundary';
+import { AppUpdateChecker } from './components/common/AppUpdateChecker';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { ConflictResolutionModal } from './components/common/ConflictResolutionModal';
@@ -62,7 +63,6 @@ const AdminLayout = lazyWithRetry(() => import('./components/admin/AdminLayout')
 const AdminLoginModal = lazyWithRetry(() => import('./components/admin/AdminLoginModal').then(m => ({ default: m.AdminLoginModal })));
 const ProtectedRoute = lazyWithRetry(() => import('./components/admin/ProtectedRoute').then(m => ({ default: m.ProtectedRoute })));
 const SajiloTrayPopover = lazyWithRetry(() => import('./components/sajilo/SajiloTrayPopover').then(m => ({ default: m.SajiloTrayPopover })));
-const AppUpdateChecker = lazyWithRetry(() => import('./components/common/AppUpdateChecker').then(m => ({ default: m.AppUpdateChecker })));
 
 // Editorial Primary Views
 const EditorialHomeView = lazyWithRetry(() => import('./components/home/EditorialHomeView').then(m => ({ default: m.EditorialHomeView })));
@@ -1031,10 +1031,11 @@ function SaarthiAppShell({
             />
           )}
 
-          <ErrorBoundary fallback={null}>
-            <AppUpdateChecker />
-          </ErrorBoundary>
         </Suspense>
+
+        <ErrorBoundary fallback={null}>
+          <AppUpdateChecker />
+        </ErrorBoundary>
 
         <ConflictResolutionModal
           conflicts={isConflictModalOpen ? conflicts : []}

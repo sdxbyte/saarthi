@@ -37,6 +37,24 @@ if (typeof window !== 'undefined') {
     }
   });
 
+  window.addEventListener(
+    'error',
+    (event) => {
+      const target = event.target as HTMLElement | null;
+      if (target && target.tagName === 'SCRIPT') {
+        const src = (target as HTMLScriptElement).src || '';
+        if (src.includes('/assets/')) {
+          recoverFromStaleChunk();
+          return;
+        }
+      }
+      if (isStaleChunkError((event as ErrorEvent).error || (event as ErrorEvent).message)) {
+        recoverFromStaleChunk();
+      }
+    },
+    true
+  );
+
   if (!isNativeAndroidShell() && 'serviceWorker' in navigator) {
     if (import.meta.env.PROD) {
       registerSW({
@@ -44,6 +62,11 @@ if (typeof window !== 'undefined') {
         onRegisteredSW(_swUrl, registration) {
           if (registration) {
             void registration.update().catch(() => {});
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') {
+                void registration.update().catch(() => {});
+              }
+            });
           }
         },
         onOfflineReady() {
