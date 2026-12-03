@@ -248,15 +248,15 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
   ];
 
   return (
-    <div className="max-w-6xl mx-auto w-full px-4 sm:px-8 py-6 sm:py-8 space-y-8 font-sans">
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-8 py-6 sm:py-8 space-y-8 font-sans app-screen-transition">
       {/* Unified Header */}
-      <div className="space-y-4 border-b border-slate-200 dark:border-slate-800 pb-6">
+      <div className="space-y-5 border-b border-slate-200/80 dark:border-slate-800/80 pb-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2">
-            <span className="text-xs uppercase tracking-wider text-blue-600 dark:text-blue-400 font-mono font-semibold block">
+            <span className="text-[11px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-mono font-semibold block">
               {isNe ? 'पूँजी बजार तथा बैंकिङ' : 'Capital Markets & Banking'}
             </span>
-            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-[#0B1F3A] dark:text-white">
+            <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-[#0B1F3A] dark:text-white [text-wrap:balance]">
               {isNe ? 'वित्त तथा सेयर बजार' : 'Finance & Capital Markets'}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
@@ -269,7 +269,7 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
           <button
             type="button"
             onClick={() => setRefreshTick((t) => t + 1)}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0F172A] hover:border-blue-400 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer self-start sm:self-auto"
+            className="smooth-press min-h-[40px] px-4 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-[#0D1525] hover:border-blue-400/70 text-xs font-semibold text-[#0B1F3A] dark:text-slate-200 inline-flex items-center gap-2 cursor-pointer self-start sm:self-auto shadow-xs"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>{isNe ? 'ताजा गर्नुहोस्' : 'Refresh Feeds'}</span>
@@ -277,7 +277,7 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
         </div>
 
         {/* Sub-Navigation Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {financeTabs.map((tab) => {
             const isActive = currentTab === tab.id;
             return (
@@ -285,10 +285,10 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => handleTabChange(tab.id as FinanceTab)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`smooth-press min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[#0B1F3A] dark:bg-blue-600 text-white shadow-sm'
-                    : 'bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-400 dark:hover:border-blue-600'
+                    : 'bg-white/80 dark:bg-[#0D1525] border border-slate-200/80 dark:border-slate-800/80 text-slate-600 dark:text-slate-300 hover:border-blue-400/70 dark:hover:border-blue-500/60 hover:text-[#0B1F3A] dark:hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -301,7 +301,7 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
       {/* Overview Tab Content */}
       {currentTab === 'overview' && (
         <div className="space-y-8">
-          <div className="p-4 rounded-xl bg-blue-50/80 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-xs text-slate-700 dark:text-slate-300 leading-relaxed flex items-start gap-2.5">
+          <div className="p-4 rounded-2xl bg-blue-50/70 dark:bg-blue-950/25 border border-blue-200/80 dark:border-blue-900/60 text-xs text-slate-700 dark:text-slate-300 leading-relaxed flex items-start gap-2.5">
             <ShieldCheck className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
             <div>
               <strong>{isNe ? 'जानकारी तथा शैक्षिक प्रयोजनका लागि मात्र:' : 'Informational & Educational Use Only:'}</strong>{' '}
@@ -318,7 +318,7 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
                 key={key}
                 type="button"
                 onClick={() => handleTabChange(key)}
-                className="p-5 rounded-xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-colors cursor-pointer group text-left space-y-3"
+                className="smooth-card p-5 rounded-2xl bg-white dark:bg-[#0D1525] border border-slate-200/80 dark:border-slate-800/80 hover:border-blue-400/70 dark:hover:border-blue-500/60 cursor-pointer group text-left flex flex-col justify-between gap-3.5 shadow-[var(--shadow-card)]"
               >
                 <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 gap-2">
                   <span className="truncate">{title}</span>
@@ -333,11 +333,11 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
                 >
                   {feed.value}
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-2 font-mono">
+                <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between border-t border-slate-100 dark:border-slate-800/80 pt-2.5 font-mono">
                   <span className="truncate">
                     {feed.timestamp ? `${feed.subline} · ${feed.timestamp}` : feed.subline}
                   </span>
-                  <span className="text-blue-600 dark:text-blue-400 font-semibold shrink-0 ml-2">
+                  <span className="text-blue-600 dark:text-blue-400 font-semibold shrink-0 ml-2 inline-block transition-transform group-hover:translate-x-0.5">
                     {cta}
                   </span>
                 </div>
@@ -351,7 +351,7 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
               {isNe ? 'विशेष वित्तीय क्यालकुलेटर तथा पोर्टलहरू' : 'Specialized Financial Calculators & Portals'}
             </h2>
 
-            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+            <div className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
               {[
                 {
                   tab: 'nepse' as FinanceTab,
@@ -390,7 +390,7 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
                   key={item.tab}
                   type="button"
                   onClick={() => handleTabChange(item.tab)}
-                  className="w-full py-4 sm:py-5 flex items-start justify-between gap-4 group cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/50 -mx-3 px-3 rounded-xl transition-colors text-left"
+                  className="w-full py-4 sm:py-5 flex items-start justify-between gap-4 group cursor-pointer hover:bg-slate-50/80 dark:hover:bg-slate-800/40 -mx-3 px-3 rounded-xl transition-colors text-left"
                 >
                   <div className="space-y-1 max-w-xl">
                     <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
@@ -403,7 +403,7 @@ export const FinanceHubView: React.FC<FinanceHubViewProps> = ({
                       {item.desc}
                     </p>
                   </div>
-                  <span className="text-xs text-blue-600 dark:text-blue-400 pt-2 font-mono font-semibold shrink-0">
+                  <span className="text-xs text-blue-600 dark:text-blue-400 pt-2 font-mono font-semibold shrink-0 transition-transform group-hover:translate-x-0.5">
                     {isNe ? 'खोल्नुहोस् →' : 'Launch →'}
                   </span>
                 </button>

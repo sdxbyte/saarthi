@@ -16,11 +16,13 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   return (
     <div
-      className={`rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0F172A] text-slate-900 dark:text-slate-100 transition-colors ${
-        elevated ? 'shadow-sm dark:shadow-none' : 'shadow-xs'
+      className={`rounded-2xl border border-slate-200/85 dark:border-slate-800/85 bg-white dark:bg-[#0D1525] text-slate-900 dark:text-slate-100 transition-[transform,border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        elevated
+          ? 'shadow-[0_4px_18px_rgba(11,31,58,0.06)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.38)]'
+          : 'shadow-[0_1px_3px_rgba(11,31,58,0.04)] dark:shadow-none'
       } ${
         hoverable
-          ? 'hover:border-blue-400 dark:hover:border-blue-600 hover:bg-slate-50/70 dark:hover:bg-[#162033]'
+          ? 'hover:-translate-y-0.5 hover:border-blue-400/70 dark:hover:border-blue-500/50 hover:bg-slate-50/70 dark:hover:bg-[#131E33] hover:shadow-[0_8px_24px_rgba(11,31,58,0.08)] dark:hover:shadow-[0_10px_28px_rgba(0,0,0,0.45)]'
           : ''
       } ${padded ? 'p-4 sm:p-5' : ''} ${className}`}
       {...props}
@@ -39,7 +41,7 @@ export const CardHeader: React.FC<{
 }> = ({ title, subtitle, action, icon, className = '' }) => {
   return (
     <div
-      className={`flex items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800 ${className}`}
+      className={`flex items-start justify-between gap-3 pb-3.5 border-b border-slate-200/80 dark:border-slate-800/80 ${className}`}
     >
       <div className="flex items-center gap-2.5 min-w-0">
         {icon && (

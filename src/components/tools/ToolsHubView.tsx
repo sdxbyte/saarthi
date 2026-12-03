@@ -159,14 +159,14 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
   ];
 
   return (
-    <div className="max-w-6xl mx-auto w-full px-4 sm:px-8 py-6 sm:py-8 space-y-8 font-sans">
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-8 py-6 sm:py-8 space-y-8 font-sans app-screen-transition">
       {/* Header */}
-      <div className="space-y-4 border-b border-slate-200 dark:border-slate-800 pb-6">
+      <div className="space-y-5 border-b border-slate-200/80 dark:border-slate-800/80 pb-6">
         <div className="space-y-2">
-          <span className="text-xs uppercase tracking-wider text-blue-600 dark:text-blue-400 font-mono font-semibold block">
+          <span className="text-[11px] uppercase tracking-wider text-blue-600 dark:text-blue-400 font-mono font-semibold block">
             {isNe ? 'अफलाइन-प्रथम औजारहरू' : 'Offline-First Utilities'}
           </span>
-          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-[#0B1F3A] dark:text-white">
+          <h1 className="text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-[#0B1F3A] dark:text-white [text-wrap:balance]">
             {isNe ? 'दैनिक औजार तथा उपयोगिता' : 'Tools & Utilities'}
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
@@ -177,7 +177,7 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
         </div>
 
         {/* Sub-Navigation Tabs */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
           {toolTabs.map((tab) => {
             const isActive = currentTab === tab.id;
             return (
@@ -185,10 +185,10 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => handleTabChange(tab.id as ToolTab)}
-                className={`min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                className={`smooth-press min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-[#0B1F3A] dark:bg-blue-600 text-white shadow-sm'
-                    : 'bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-blue-400 dark:hover:border-blue-600'
+                    : 'bg-white/80 dark:bg-[#0D1525] border border-slate-200/80 dark:border-slate-800/80 text-slate-600 dark:text-slate-300 hover:border-blue-400/70 dark:hover:border-blue-500/60 hover:text-[#0B1F3A] dark:hover:text-white'
                 }`}
               >
                 {tab.label}
@@ -206,13 +206,13 @@ export const ToolsHubView: React.FC<ToolsHubViewProps> = ({
               key={card.tab}
               type="button"
               onClick={() => handleTabChange(card.tab)}
-              className="p-6 rounded-2xl bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-colors cursor-pointer group text-left space-y-3"
+              className="smooth-card p-6 rounded-2xl bg-white dark:bg-[#0D1525] border border-slate-200/80 dark:border-slate-800/80 hover:border-blue-400/70 dark:hover:border-blue-500/60 cursor-pointer group text-left space-y-3 shadow-[var(--shadow-card)]"
             >
               <div className="flex items-center justify-between text-xs font-mono text-slate-500 dark:text-slate-400">
                 <span>
-                  {card.num}. {card.category}
+                  {card.num} · {card.category}
                 </span>
-                <span className="text-blue-600 dark:text-blue-400 font-semibold">
+                <span className="text-blue-600 dark:text-blue-400 font-semibold transition-transform group-hover:translate-x-0.5">
                   {isNe ? 'खोल्नुहोस् →' : 'Launch →'}
                 </span>
               </div>

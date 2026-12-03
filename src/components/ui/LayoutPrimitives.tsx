@@ -17,7 +17,7 @@ export const SectionHeader: React.FC<{
   className?: string;
 }> = ({ title, subtitle, eyebrow, action, className = '' }) => (
   <div
-    className={`flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3 ${className}`}
+    className={`flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/80 pb-3.5 ${className}`}
   >
     <div className="space-y-1 min-w-0">
       {eyebrow && (
@@ -25,11 +25,11 @@ export const SectionHeader: React.FC<{
           {eyebrow}
         </span>
       )}
-      <h2 className="text-lg sm:text-xl font-semibold text-[#0B1F3A] dark:text-white tracking-tight">
+      <h2 className="text-lg sm:text-xl font-semibold text-[#0B1F3A] dark:text-white tracking-tight [text-wrap:balance]">
         {title}
       </h2>
       {subtitle && (
-        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-2xl">
           {subtitle}
         </p>
       )}

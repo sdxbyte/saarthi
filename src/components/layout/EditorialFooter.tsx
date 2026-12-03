@@ -20,7 +20,7 @@ export const EditorialFooter: React.FC<EditorialFooterProps> = ({
   const { t } = useOptionalLanguage(currentLang);
 
   return (
-    <footer className="mt-12 pb-24 md:pb-8 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1628] text-slate-600 dark:text-slate-400 font-sans">
+    <footer className="mt-14 pb-24 md:pb-8 border-t border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#091120]/80 text-slate-600 dark:text-slate-400 font-sans">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-10">
           {/* Identity & Mission */}
@@ -45,7 +45,7 @@ export const EditorialFooter: React.FC<EditorialFooterProps> = ({
             <span className="text-slate-900 dark:text-slate-200 font-semibold block">
               {t.footer.sections}
             </span>
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               <li>
                 <button
                   type="button"
@@ -99,7 +99,7 @@ export const EditorialFooter: React.FC<EditorialFooterProps> = ({
             <span className="text-slate-900 dark:text-slate-200 font-semibold block">
               {t.footer.project}
             </span>
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               <li>
                 <button
                   type="button"
@@ -168,7 +168,7 @@ export const EditorialFooter: React.FC<EditorialFooterProps> = ({
         </div>
 
         {/* Minimal Bottom Bar */}
-        <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+        <div className="pt-6 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
           <p>© {new Date().getFullYear()} {t.footer.copyright}</p>
 
           <div className="flex items-center gap-4">
