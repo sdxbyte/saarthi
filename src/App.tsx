@@ -8,7 +8,7 @@ import { DetailViewWrapper } from './components/layout/DetailViewWrapper';
 import { BENTO_GRID_CONFIG } from './components/dashboard/ModuleGrid';
 export { BENTO_GRID_CONFIG };
 
-import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { ErrorBoundary, clearAppCachesAndReload, isStaleChunkError } from './components/common/ErrorBoundary';
 import { LoadingSpinner } from './components/common/LoadingSpinner';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { ConflictResolutionModal } from './components/common/ConflictResolutionModal';
@@ -29,52 +29,76 @@ import { isNativeAndroidShell } from './utils/apiClient';
 import { closeExternalBrowser } from './utils/externalLinks';
 import { syncAndroidSystemBars, triggerHaptic } from './utils/appFeedback';
 
-const ApkOAuthRelayView = lazy(() => import('./components/auth/ApkOAuthRelayView').then(m => ({ default: m.ApkOAuthRelayView })));
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (error) {
+      if (isStaleChunkError(error) && typeof window !== 'undefined') {
+        try {
+          const key = 'saarthi_chunk_reload_v2';
+          if (!window.sessionStorage.getItem(key)) {
+            window.sessionStorage.setItem(key, String(Date.now()));
+            await clearAppCachesAndReload();
+            return new Promise<{ default: T }>(() => {});
+          }
+        } catch {
+          // Fall through to ErrorBoundary if storage unavailable or already retried
+        }
+      }
+      throw error;
+    }
+  });
+}
+
+const ApkOAuthRelayView = lazyWithRetry(() => import('./components/auth/ApkOAuthRelayView').then(m => ({ default: m.ApkOAuthRelayView })));
 
 // Lazy-loaded Modals & Heavy Shells (reduces initial bundle weight)
-const GlobalSearchModal = lazy(() => import('./components/search/GlobalSearchModal').then(m => ({ default: m.GlobalSearchModal })));
-const AuthLoginModal = lazy(() => import('./components/auth/AuthLoginModal').then(m => ({ default: m.AuthLoginModal })));
-const AdminLayout = lazy(() => import('./components/admin/AdminLayout').then(m => ({ default: m.AdminLayout })));
-const AdminLoginModal = lazy(() => import('./components/admin/AdminLoginModal').then(m => ({ default: m.AdminLoginModal })));
-const ProtectedRoute = lazy(() => import('./components/admin/ProtectedRoute').then(m => ({ default: m.ProtectedRoute })));
-const SajiloTrayPopover = lazy(() => import('./components/sajilo/SajiloTrayPopover').then(m => ({ default: m.SajiloTrayPopover })));
-const AppUpdateChecker = lazy(() => import('./components/common/AppUpdateChecker').then(m => ({ default: m.AppUpdateChecker })));
+const GlobalSearchModal = lazyWithRetry(() => import('./components/search/GlobalSearchModal').then(m => ({ default: m.GlobalSearchModal })));
+const AuthLoginModal = lazyWithRetry(() => import('./components/auth/AuthLoginModal').then(m => ({ default: m.AuthLoginModal })));
+const AdminLayout = lazyWithRetry(() => import('./components/admin/AdminLayout').then(m => ({ default: m.AdminLayout })));
+const AdminLoginModal = lazyWithRetry(() => import('./components/admin/AdminLoginModal').then(m => ({ default: m.AdminLoginModal })));
+const ProtectedRoute = lazyWithRetry(() => import('./components/admin/ProtectedRoute').then(m => ({ default: m.ProtectedRoute })));
+const SajiloTrayPopover = lazyWithRetry(() => import('./components/sajilo/SajiloTrayPopover').then(m => ({ default: m.SajiloTrayPopover })));
+const AppUpdateChecker = lazyWithRetry(() => import('./components/common/AppUpdateChecker').then(m => ({ default: m.AppUpdateChecker })));
 
 // Editorial Primary Views
-const EditorialHomeView = lazy(() => import('./components/home/EditorialHomeView').then(m => ({ default: m.EditorialHomeView })));
-const ExploreIndexView = lazy(() => import('./components/explore/ExploreIndexView').then(m => ({ default: m.ExploreIndexView })));
-const FinanceHubView = lazy(() => import('./components/finance/FinanceHubView').then(m => ({ default: m.FinanceHubView })));
-const ToolsHubView = lazy(() => import('./components/tools/ToolsHubView').then(m => ({ default: m.ToolsHubView })));
-const AccountView = lazy(() => import('./components/account/AccountView').then(m => ({ default: m.AccountView })));
+const EditorialHomeView = lazyWithRetry(() => import('./components/home/EditorialHomeView').then(m => ({ default: m.EditorialHomeView })));
+const ExploreIndexView = lazyWithRetry(() => import('./components/explore/ExploreIndexView').then(m => ({ default: m.ExploreIndexView })));
+const FinanceHubView = lazyWithRetry(() => import('./components/finance/FinanceHubView').then(m => ({ default: m.FinanceHubView })));
+const ToolsHubView = lazyWithRetry(() => import('./components/tools/ToolsHubView').then(m => ({ default: m.ToolsHubView })));
+const AccountView = lazyWithRetry(() => import('./components/account/AccountView').then(m => ({ default: m.AccountView })));
 
 // Specialized Functional Sub-Views
-const NepseMarketView = lazy(() => import('./components/finance/NepseMarketView').then(m => ({ default: m.NepseMarketView })));
-const ForexGoldFuelView = lazy(() => import('./components/banking/ForexGoldFuelView').then(m => ({ default: m.ForexGoldFuelView })));
-const TaxCalculatorView = lazy(() => import('./components/finance/TaxCalculatorView').then(m => ({ default: m.TaxCalculatorView })));
-const EmiCalculatorView = lazy(() => import('./components/finance/EmiCalculatorView').then(m => ({ default: m.EmiCalculatorView })));
-const ReceiptScannerView = lazy(() => import('./components/finance/ReceiptScannerView').then(m => ({ default: m.ReceiptScannerView })));
-const CalendarBsAdView = lazy(() => import('./components/utilities/CalendarBsAdView').then(m => ({ default: m.CalendarBsAdView })));
-const BluebookTaxView = lazy(() => import('./components/documents/BluebookTaxView').then(m => ({ default: m.BluebookTaxView })));
-const SajiloKeeperTab = lazy(() => import('./components/sajilo/SajiloKeeperTab').then(m => ({ default: m.SajiloKeeperTab })));
-const SajiloView = lazy(() => import('./components/sajilo/SajiloView').then(m => ({ default: m.SajiloView })));
-const ServicesCentralDirectory = lazy(() => import('./components/services/ServicesCentralDirectory').then(m => ({ default: m.ServicesCentralDirectory })));
-const LokSewaJobsView = lazy(() => import('./components/employment/LokSewaJobsView').then(m => ({ default: m.LokSewaJobsView })));
-const DevTrackProjectTrackerView = lazy(() => import('./components/government/DevTrackProjectTrackerView').then(m => ({ default: m.DevTrackProjectTrackerView })));
-const RashifalView = lazy(() => import('./components/lifestyle/RashifalView').then(m => ({ default: m.RashifalView })));
-const PublicApisHubView = lazy(() => import('./components/public-apis/PublicApisHubView').then(m => ({ default: m.PublicApisHubView })));
-const AllSiteHubView = lazy(() => import('./components/sitehub/AllSiteHubView').then(m => ({ default: m.AllSiteHubView })));
-const Osint4AllView = lazy(() => import('./components/osint/Osint4AllView').then(m => ({ default: m.Osint4AllView })));
+const NepseMarketView = lazyWithRetry(() => import('./components/finance/NepseMarketView').then(m => ({ default: m.NepseMarketView })));
+const ForexGoldFuelView = lazyWithRetry(() => import('./components/banking/ForexGoldFuelView').then(m => ({ default: m.ForexGoldFuelView })));
+const TaxCalculatorView = lazyWithRetry(() => import('./components/finance/TaxCalculatorView').then(m => ({ default: m.TaxCalculatorView })));
+const EmiCalculatorView = lazyWithRetry(() => import('./components/finance/EmiCalculatorView').then(m => ({ default: m.EmiCalculatorView })));
+const ReceiptScannerView = lazyWithRetry(() => import('./components/finance/ReceiptScannerView').then(m => ({ default: m.ReceiptScannerView })));
+const CalendarBsAdView = lazyWithRetry(() => import('./components/utilities/CalendarBsAdView').then(m => ({ default: m.CalendarBsAdView })));
+const BluebookTaxView = lazyWithRetry(() => import('./components/documents/BluebookTaxView').then(m => ({ default: m.BluebookTaxView })));
+const SajiloKeeperTab = lazyWithRetry(() => import('./components/sajilo/SajiloKeeperTab').then(m => ({ default: m.SajiloKeeperTab })));
+const SajiloView = lazyWithRetry(() => import('./components/sajilo/SajiloView').then(m => ({ default: m.SajiloView })));
+const ServicesCentralDirectory = lazyWithRetry(() => import('./components/services/ServicesCentralDirectory').then(m => ({ default: m.ServicesCentralDirectory })));
+const LokSewaJobsView = lazyWithRetry(() => import('./components/employment/LokSewaJobsView').then(m => ({ default: m.LokSewaJobsView })));
+const DevTrackProjectTrackerView = lazyWithRetry(() => import('./components/government/DevTrackProjectTrackerView').then(m => ({ default: m.DevTrackProjectTrackerView })));
+const RashifalView = lazyWithRetry(() => import('./components/lifestyle/RashifalView').then(m => ({ default: m.RashifalView })));
+const PublicApisHubView = lazyWithRetry(() => import('./components/public-apis/PublicApisHubView').then(m => ({ default: m.PublicApisHubView })));
+const AllSiteHubView = lazyWithRetry(() => import('./components/sitehub/AllSiteHubView').then(m => ({ default: m.AllSiteHubView })));
+const Osint4AllView = lazyWithRetry(() => import('./components/osint/Osint4AllView').then(m => ({ default: m.Osint4AllView })));
 
 // Editorial Static Info Views
-const AboutView = lazy(() => import('./components/public/AboutView').then(m => ({ default: m.AboutView })));
-const VisionView = lazy(() => import('./components/public/VisionView').then(m => ({ default: m.VisionView })));
-const RoadmapView = lazy(() => import('./components/public/RoadmapView').then(m => ({ default: m.RoadmapView })));
-const ContactView = lazy(() => import('./components/public/ContactView').then(m => ({ default: m.ContactView })));
-const TermsView = lazy(() => import('./components/public/TermsView').then(m => ({ default: m.TermsView })));
-const PrivacyView = lazy(() => import('./components/public/PrivacyView').then(m => ({ default: m.PrivacyView })));
-const AccountDeletionView = lazy(() => import('./components/public/AccountDeletionView').then(m => ({ default: m.AccountDeletionView })));
-const SupportHelpView = lazy(() => import('./components/public/SupportHelpView').then(m => ({ default: m.SupportHelpView })));
-const SupportProjectView = lazy(() => import('./components/public/SupportProjectView').then(m => ({ default: m.SupportProjectView })));
+const AboutView = lazyWithRetry(() => import('./components/public/AboutView').then(m => ({ default: m.AboutView })));
+const VisionView = lazyWithRetry(() => import('./components/public/VisionView').then(m => ({ default: m.VisionView })));
+const RoadmapView = lazyWithRetry(() => import('./components/public/RoadmapView').then(m => ({ default: m.RoadmapView })));
+const ContactView = lazyWithRetry(() => import('./components/public/ContactView').then(m => ({ default: m.ContactView })));
+const TermsView = lazyWithRetry(() => import('./components/public/TermsView').then(m => ({ default: m.TermsView })));
+const PrivacyView = lazyWithRetry(() => import('./components/public/PrivacyView').then(m => ({ default: m.PrivacyView })));
+const AccountDeletionView = lazyWithRetry(() => import('./components/public/AccountDeletionView').then(m => ({ default: m.AccountDeletionView })));
+const SupportHelpView = lazyWithRetry(() => import('./components/public/SupportHelpView').then(m => ({ default: m.SupportHelpView })));
+const SupportProjectView = lazyWithRetry(() => import('./components/public/SupportProjectView').then(m => ({ default: m.SupportProjectView })));
 
 function SaarthiAppShell({
   currentLang,
@@ -1007,7 +1031,9 @@ function SaarthiAppShell({
             />
           )}
 
-          <AppUpdateChecker />
+          <ErrorBoundary fallback={null}>
+            <AppUpdateChecker />
+          </ErrorBoundary>
         </Suspense>
 
         <ConflictResolutionModal

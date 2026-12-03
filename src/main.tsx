@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
-import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
+import { ErrorBoundary, clearAppCachesAndReload, isStaleChunkError } from './components/common/ErrorBoundary.tsx';
 import { GlobalTimeProvider } from './context/GlobalTimeContext.tsx';
 import { installUniversalApiFetch, isNativeAndroidShell } from './utils/apiClient.ts';
 import { installExternalLinkInterceptor } from './utils/externalLinks.ts';
@@ -18,17 +18,7 @@ if (typeof window !== 'undefined') {
       const key = 'saarthi_chunk_reload_v2';
       if (!window.sessionStorage.getItem(key)) {
         window.sessionStorage.setItem(key, String(Date.now()));
-        if (typeof window.caches !== 'undefined') {
-          void window.caches
-            .keys()
-            .then((names) => Promise.all(names.map((n) => window.caches.delete(n))))
-            .catch(() => {})
-            .finally(() => {
-              window.location.reload();
-            });
-          return;
-        }
-        window.location.reload();
+        void clearAppCachesAndReload();
       }
     } catch {
       // Ignore storage restrictions
@@ -38,6 +28,13 @@ if (typeof window !== 'undefined') {
   window.addEventListener('vite:preloadError', (event) => {
     event.preventDefault();
     recoverFromStaleChunk();
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    if (isStaleChunkError(event.reason)) {
+      event.preventDefault();
+      recoverFromStaleChunk();
+    }
   });
 
   if (!isNativeAndroidShell() && 'serviceWorker' in navigator) {

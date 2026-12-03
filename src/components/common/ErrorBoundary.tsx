@@ -12,6 +12,36 @@ interface State {
   errorInfo: ErrorInfo | null;
 }
 
+export function isStaleChunkError(error: unknown): boolean {
+  const msg = String((error as any)?.message || error || '');
+  return (
+    /is not a valid JavaScript MIME type/i.test(msg) ||
+    /Failed to fetch dynamically imported module/i.test(msg) ||
+    /Importing a module script failed/i.test(msg) ||
+    /error loading dynamically imported module/i.test(msg) ||
+    /Loading chunk [\w-]+ failed/i.test(msg) ||
+    /ChunkLoadError/i.test(msg)
+  );
+}
+
+export async function clearAppCachesAndReload(): Promise<void> {
+  try {
+    if (typeof window !== 'undefined' && typeof window.caches !== 'undefined') {
+      const names = await window.caches.keys();
+      await Promise.all(names.map((name) => window.caches.delete(name)));
+    }
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((reg) => reg.unregister().catch(() => false)));
+    }
+  } catch {
+    // Ignore storage/SW cleanup errors
+  }
+  if (typeof window !== 'undefined') {
+    window.location.reload();
+  }
+}
+
 export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
@@ -29,6 +59,18 @@ export class ErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     console.error('Uncaught error in SAARTHI component:', error, errorInfo);
     this.setState({ errorInfo });
+
+    if (isStaleChunkError(error) && typeof window !== 'undefined') {
+      try {
+        const key = 'saarthi_chunk_reload_v2';
+        if (!window.sessionStorage.getItem(key)) {
+          window.sessionStorage.setItem(key, String(Date.now()));
+          void clearAppCachesAndReload();
+        }
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+    }
   }
 
   private handleReset = (): void => {
@@ -36,14 +78,16 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   private handleReload = (): void => {
-    window.location.reload();
+    void clearAppCachesAndReload();
   };
 
   public render(): ReactNode {
     if (this.state.hasError) {
-      if (this.props.fallback) {
+      if (this.props.fallback !== undefined) {
         return this.props.fallback;
       }
+
+      const staleChunk = isStaleChunkError(this.state.error);
 
       return (
         <div
@@ -58,10 +102,12 @@ export class ErrorBoundary extends Component<Props, State> {
 
             <div className="space-y-1">
               <h2 className="text-base sm:text-lg font-semibold text-[#0B1F3A] dark:text-white">
-                Something went wrong
+                {staleChunk ? 'App update ready' : 'Something went wrong'}
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                An unforeseen error occurred while rendering this module. Your saved records remain intact.
+                {staleChunk
+                  ? 'A newer version of SAARTHI was deployed while your browser held an older cached page. Tap Reload App to load the latest version.'
+                  : 'An unforeseen error occurred while rendering this module. Your saved records remain intact.'}
               </p>
             </div>
 

@@ -501,4 +501,41 @@ describe('SAARTHI UI, Design System, Zero-Mock & Expiry Tracker Tests', () => {
       errSpy.mockRestore();
     }
   });
+
+  it('detects stale module MIME errors in ErrorBoundary and displays update-ready recovery state', async () => {
+    const { ErrorBoundary, isStaleChunkError } = await import('../src/components/common/ErrorBoundary');
+
+    expect(
+      isStaleChunkError(
+        new TypeError(
+          "'text/html' is not a valid JavaScript MIME type for module script 'https://saarthi.dpdns.org/assets/AppUpdateChecker-fH_A7vwu.js'."
+        )
+      )
+    ).toBe(true);
+    expect(isStaleChunkError(new Error('Normal application error'))).toBe(false);
+
+    // Pre-seed reload guard so test does not trigger window.location.reload()
+    window.sessionStorage.setItem('saarthi_chunk_reload_v2', '1');
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const ThrowMimeError = () => {
+      throw new TypeError(
+        "'text/html' is not a valid JavaScript MIME type for module script 'https://saarthi.dpdns.org/assets/AppUpdateChecker-fH_A7vwu.js'."
+      );
+    };
+
+    try {
+      render(
+        <ErrorBoundary>
+          <ThrowMimeError />
+        </ErrorBoundary>
+      );
+
+      expect(screen.getByText('App update ready')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Reload App/i })).toBeInTheDocument();
+    } finally {
+      window.sessionStorage.removeItem('saarthi_chunk_reload_v2');
+      errSpy.mockRestore();
+    }
+  });
 });
