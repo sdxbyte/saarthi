@@ -1661,17 +1661,17 @@
     }
   ],
   "status": {
-    "lastSyncIso": "2026-12-03T15:54:44.414Z",
+    "lastSyncIso": "2026-12-03T16:11:48.469Z",
     "lastSyncAd": "2026-12-03",
-    "lastSyncBs": "2083-06-07",
-    "lastSyncTime": "3:54:44 PM",
+    "lastSyncBs": "2083-08-17",
+    "lastSyncTime": "9:56:48 PM",
     "totalSites": 89,
     "newSitesCount": 0,
     "status": "synced",
     "lastError": null,
     "triggerType": "startup",
-    "nextScheduledSyncIso": "2026-12-03T21:54:44.414Z",
+    "nextScheduledSyncIso": "2026-12-03T22:11:48.469Z",
     "sourceUrl": "https://www.allsitehub.site/"
   },
-  "savedAt": "2026-12-03T15:54:44.414Z"
+  "savedAt": "2026-12-03T16:11:48.470Z"
 }

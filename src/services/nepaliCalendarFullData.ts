@@ -48,11 +48,11 @@ export const BS_FULL_CALENDAR_MAP: Record<number, number[]> = {
   2009: [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30],
   2010: [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30],
   2011: [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31],
-  2012: [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30],
+  2012: [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30],
   2013: [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30],
-  2014: [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 30],
-  2015: [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31],
-  2016: [31, 31, 31, 32, 31, 31, 30, 29, 30, 29, 30, 30],
+  2014: [31, 31, 32, 32, 31, 30, 30, 29, 30, 29, 30, 30],
+  2015: [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31],
+  2016: [31, 31, 31, 32, 31, 31, 29, 30, 30, 29, 30, 30],
   2017: [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30],
   2018: [31, 32, 31, 32, 31, 30, 30, 29, 30, 29, 30, 30],
   2019: [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31],
@@ -120,9 +120,9 @@ export const BS_FULL_CALENDAR_MAP: Record<number, number[]> = {
   2081: [31, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31],
   2082: [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30],
   2083: [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30],
-  2084: [31, 31, 32, 31, 31, 30, 30, 30, 29, 30, 30, 30],
-  2085: [31, 32, 31, 32, 30, 31, 30, 30, 29, 30, 30, 30],
-  2086: [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 30, 30],
+  2084: [31, 32, 31, 32, 31, 30, 30, 30, 29, 29, 30, 31],
+  2085: [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 29, 31],
+  2086: [31, 31, 32, 31, 31, 31, 30, 29, 30, 29, 30, 30],
   2087: [31, 31, 32, 31, 31, 31, 30, 30, 29, 30, 30, 30],
   2088: [30, 31, 32, 32, 30, 31, 30, 30, 29, 30, 30, 30],
   2089: [30, 32, 31, 32, 31, 30, 30, 30, 29, 30, 30, 30],
@@ -146,7 +146,17 @@ export const BS_FULL_CALENDAR_MAP: Record<number, number[]> = {
 
 // Anchor reference: 1970-01-01 BS = 1913-04-13 AD (Sunday)
 const ANCHOR_BS_YEAR = 1970;
-const ANCHOR_AD_DATE = new Date(1913, 3, 13); // Apr 13, 1913
+const ANCHOR_AD_UTC_MS = Date.UTC(1913, 3, 13); // Apr 13, 1913 in pure UTC
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const DEFAULT_BS_MONTH_DAYS = [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30];
+
+// Format local calendar Date as YYYY-MM-DD without UTC shift
+export function formatLocalYmd(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 // Get total days in a given BS month
 export function getBsMonthLength(year: number, month: number): number {
@@ -155,61 +165,57 @@ export function getBsMonthLength(year: number, month: number): number {
   if (yearData && yearData[monthIdx]) {
     return yearData[monthIdx];
   }
-  const defaultDist = [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30];
-  return defaultDist[monthIdx] || 30;
+  return DEFAULT_BS_MONTH_DAYS[monthIdx] || 30;
 }
 
-// Convert BS Date to JS Date
+// Convert BS Date to local JS Date (DST & Timezone safe via UTC day arithmetic)
 export function rawBsToJsDate(bsYear: number, bsMonth: number, bsDay: number): Date {
   let totalDays = 0;
 
   if (bsYear >= ANCHOR_BS_YEAR) {
     for (let y = ANCHOR_BS_YEAR; y < bsYear; y++) {
-      const yDays = BS_FULL_CALENDAR_MAP[y] || [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30];
+      const yDays = BS_FULL_CALENDAR_MAP[y] || DEFAULT_BS_MONTH_DAYS;
       for (const mDays of yDays) {
         totalDays += mDays;
       }
     }
-    const currentYearDays = BS_FULL_CALENDAR_MAP[bsYear] || [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30];
+    const currentYearDays = BS_FULL_CALENDAR_MAP[bsYear] || DEFAULT_BS_MONTH_DAYS;
     for (let m = 0; m < bsMonth - 1; m++) {
       totalDays += currentYearDays[m];
     }
     totalDays += bsDay - 1;
-
-    const resultTime = ANCHOR_AD_DATE.getTime() + totalDays * 24 * 60 * 60 * 1000;
-    return new Date(resultTime);
   } else {
-    // Before anchor
     for (let y = bsYear; y < ANCHOR_BS_YEAR; y++) {
-      const yDays = BS_FULL_CALENDAR_MAP[y] || [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30];
+      const yDays = BS_FULL_CALENDAR_MAP[y] || DEFAULT_BS_MONTH_DAYS;
       for (const mDays of yDays) {
         totalDays += mDays;
       }
     }
-    const currentYearDays = BS_FULL_CALENDAR_MAP[bsYear] || [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30];
+    const currentYearDays = BS_FULL_CALENDAR_MAP[bsYear] || DEFAULT_BS_MONTH_DAYS;
     for (let m = 0; m < bsMonth - 1; m++) {
       totalDays -= currentYearDays[m];
     }
     totalDays -= bsDay - 1;
-
-    const resultTime = ANCHOR_AD_DATE.getTime() - totalDays * 24 * 60 * 60 * 1000;
-    return new Date(resultTime);
+    totalDays = -totalDays;
   }
+
+  const targetUtc = new Date(ANCHOR_AD_UTC_MS + totalDays * MS_PER_DAY);
+  return new Date(targetUtc.getUTCFullYear(), targetUtc.getUTCMonth(), targetUtc.getUTCDate());
 }
 
-// Convert JS Date to BS Date
-export function rawJsDateToBs(date: Date): { year: number; month: number; day: number } {
-  const diffTime = date.getTime() - ANCHOR_AD_DATE.getTime();
-  let remainingDays = Math.floor(diffTime / (24 * 60 * 60 * 1000));
+// Convert exact AD (year, month 1..12, day 1..31) to BS Date (100% timezone & DST independent)
+export function rawAdYmdToBs(adYear: number, adMonth: number, adDay: number): { year: number; month: number; day: number } {
+  const targetUtcMs = Date.UTC(adYear, adMonth - 1, adDay);
+  let remainingDays = Math.round((targetUtcMs - ANCHOR_AD_UTC_MS) / MS_PER_DAY);
 
   if (remainingDays < 0) {
-    return { year: 1970, month: 1, day: 1 };
+    return { year: BS_YEARS_MIN, month: 1, day: 1 };
   }
 
   let curYear = ANCHOR_BS_YEAR;
 
   while (curYear <= BS_YEARS_MAX) {
-    const yDays = BS_FULL_CALENDAR_MAP[curYear] || [31, 31, 32, 31, 31, 30, 30, 29, 30, 29, 30, 30];
+    const yDays = BS_FULL_CALENDAR_MAP[curYear] || DEFAULT_BS_MONTH_DAYS;
     const totalDaysInYear = yDays.reduce((a, b) => a + b, 0);
 
     if (remainingDays < totalDaysInYear) {
@@ -232,3 +238,62 @@ export function rawJsDateToBs(date: Date): { year: number; month: number; day: n
 
   return { year: BS_YEARS_MAX, month: 12, day: 30 };
 }
+
+// Convert JS Date to BS Date using its local calendar date (DST-safe)
+export function rawJsDateToBs(date: Date): { year: number; month: number; day: number } {
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  return rawAdYmdToBs(safeDate.getFullYear(), safeDate.getMonth() + 1, safeDate.getDate());
+}
+
+// Extract calendar YYYY-MM-DD and BS date in a specific IANA timezone (default: Asia/Kathmandu)
+export function getDateInTimeZone(
+  date: Date = new Date(),
+  timeZone: string = 'Asia/Kathmandu'
+): {
+  adYear: number;
+  adMonth: number;
+  adDay: number;
+  adDateStr: string;
+  bsYear: number;
+  bsMonth: number;
+  bsDay: number;
+  bsDateStr: string;
+} {
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  let adYear = safeDate.getFullYear();
+  let adMonth = safeDate.getMonth() + 1;
+  let adDay = safeDate.getDate();
+
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+    }).formatToParts(safeDate);
+    const getNum = (t: string) => Number.parseInt(parts.find((p) => p.type === t)?.value || '', 10);
+    const y = getNum('year');
+    const m = getNum('month');
+    const d = getNum('day');
+    if (Number.isFinite(y) && Number.isFinite(m) && Number.isFinite(d)) {
+      adYear = y;
+      adMonth = m;
+      adDay = d;
+    }
+  } catch {
+    // Fallback to host local calendar components
+  }
+
+  const bs = rawAdYmdToBs(adYear, adMonth, adDay);
+  return {
+    adYear,
+    adMonth,
+    adDay,
+    adDateStr: `${adYear}-${String(adMonth).padStart(2, '0')}-${String(adDay).padStart(2, '0')}`,
+    bsYear: bs.year,
+    bsMonth: bs.month,
+    bsDay: bs.day,
+    bsDateStr: `${bs.year}-${String(bs.month).padStart(2, '0')}-${String(bs.day).padStart(2, '0')}`,
+  };
+}
+

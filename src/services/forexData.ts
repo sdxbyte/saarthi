@@ -2,6 +2,7 @@
 // Rule 16: Nepal Rastra Bank (NRB) Official Reference Exchange Rates + Complete Global 160+ Country Currencies
 import { validateForexRateRecord, DataProvenance } from './sourceValidation';
 import { convertAdToBs, formatDualDate } from '../utils/bsAdConverter';
+import { getDateInTimeZone } from './nepaliCalendarFullData';
 
 export interface ForexCurrencyRate {
   code: string;
@@ -215,8 +216,8 @@ export async function fetchLiveForexPayload(): Promise<ForexDataPayload> {
   // 1. Attempt Live Fetch from Nepal Rastra Bank Official API (requires both from & to query params)
   try {
     const todayDate = new Date();
-    const todayStr = todayDate.toISOString().split('T')[0];
-    const fromDate = new Date(todayDate.getTime() - 7 * 86400000).toISOString().split('T')[0];
+    const todayStr = getDateInTimeZone(todayDate, 'Asia/Kathmandu').adDateStr;
+    const fromDate = getDateInTimeZone(new Date(todayDate.getTime() - 7 * 86400000), 'Asia/Kathmandu').adDateStr;
     const nrbUrls = [
       `https://www.nrb.org.np/api/forex/v1/rates?page=1&per_page=10&from=${fromDate}&to=${todayStr}`,
       `https://www.nrb.org.np/api/forex/v1/rates?page=1&per_page=1&from=${fromDate}&to=${todayStr}`,

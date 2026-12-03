@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import NepaliDate from 'nepali-date-converter';
+import { useState, useEffect } from 'react';
+import { rawAdYmdToBs, rawJsDateToBs } from '../services/nepaliCalendarFullData';
 
 // IANA Time Zone catalog for major global regions
 export interface TimeZoneOption {
@@ -59,9 +59,9 @@ export const NEPAL_HOLIDAYS_CATALOG: NepaliEvent[] = [
   { bsDate: '2083-06-03', adDate: '2026-09-19', nameNp: 'संविधान दिवस', nameEn: 'Constitution Day of Nepal', type: 'national_holiday' },
   { bsDate: '2083-06-25', adDate: '2026-10-11', nameNp: 'घटस्थापना (दशैं आरम्भ)', nameEn: 'Ghatasthapana (Dashain Begins)', type: 'festival' },
   { bsDate: '2083-06-29', adDate: '2026-10-15', nameNp: 'विजया दशमी (महान दशैं)', nameEn: 'Vijaya Dashami (Main Dashain)', type: 'festival' },
-  { bsDate: '2083-07-22', adDate: '2026-11-07', nameNp: 'लक्ष्मी पूजा (तिहार)', nameEn: 'Laxmi Puja (Tihar)', type: 'festival' },
-  { bsDate: '2083-07-24', adDate: '2026-11-09', nameNp: 'भाइटीका (तिहार)', nameEn: 'Bhai Tika (Tihar)', type: 'festival' },
-  { bsDate: '2083-07-29', adDate: '2026-11-14', nameNp: 'छठ पर्व', nameEn: 'Chhath Parva', type: 'festival' },
+  { bsDate: '2083-07-22', adDate: '2026-11-08', nameNp: 'लक्ष्मी पूजा (तिहार)', nameEn: 'Laxmi Puja (Tihar)', type: 'festival' },
+  { bsDate: '2083-07-24', adDate: '2026-11-10', nameNp: 'भाइटीका (तिहार)', nameEn: 'Bhai Tika (Tihar)', type: 'festival' },
+  { bsDate: '2083-07-29', adDate: '2026-11-15', nameNp: 'छठ पर्व', nameEn: 'Chhath Parva', type: 'festival' },
   { bsDate: '2083-11-07', adDate: '2027-02-19', nameNp: 'राष्ट्रिय प्रजातन्त्र दिवस', nameEn: 'National Democracy Day', type: 'national_holiday' },
   { bsDate: '2083-11-21', adDate: '2027-03-05', nameNp: 'महाशिवरात्री', nameEn: 'Maha Shivaratri', type: 'festival' },
   { bsDate: '2083-12-08', adDate: '2027-03-22', nameNp: 'फागु पूर्णिमा (होली)', nameEn: 'Fagu Purnima (Holi)', type: 'festival' },
@@ -90,38 +90,13 @@ export function getBsDateFromAdDate(date: Date = new Date()): {
   bsDateFormattedNp: string; // "वि.सं. २०८३ श्रावण २२"
   bsDateFormattedEn: string; // "BS 2083 Shrawan 22"
 } {
-  let year = 2083;
-  let monthIndex = 3;
-  let day = 22;
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
+  const bs = rawJsDateToBs(safeDate);
+  const year = bs.year;
+  const monthIndex = bs.month - 1;
+  const day = bs.day;
 
-  try {
-    const bs = new NepaliDate(date);
-    year = bs.getYear();
-    monthIndex = bs.getMonth();
-    day = bs.getDate();
-  } catch (e) {
-    const anchorAd = new Date(2026, 3, 14); // Apr 14, 2026 = BS 2083 Baisakh 01
-    const diffDays = Math.floor((date.getTime() - anchorAd.getTime()) / (1000 * 60 * 60 * 24));
-    year = 2083;
-    let dayCount = diffDays;
-    while (dayCount >= 365) {
-      year += 1;
-      dayCount -= 365;
-    }
-    while (dayCount < 0) {
-      year -= 1;
-      dayCount += 365;
-    }
-    const monthDays = [31, 31, 32, 32, 31, 30, 30, 30, 29, 30, 29, 31];
-    monthIndex = 0;
-    while (monthIndex < 12 && dayCount >= monthDays[monthIndex]) {
-      dayCount -= monthDays[monthIndex];
-      monthIndex++;
-    }
-    day = Math.max(1, Math.min(32, Math.floor(dayCount) + 1));
-  }
-
-  const dayOfWeek = date.getDay();
+  const dayOfWeek = safeDate.getDay();
   const monthNameNp = BS_MONTHS_NP[monthIndex % 12] || 'श्रावण';
   const monthNameEn = BS_MONTHS_EN[monthIndex % 12] || 'Shrawan';
   const weekdayNp = BS_WEEKDAYS_NP[dayOfWeek];
@@ -209,12 +184,19 @@ export function getLocalizedDateParts(date: Date, timeZone: string = 'Asia/Kathm
     const parts = formatter.formatToParts(date);
     const getPart = (type: string) => parts.find((p) => p.type === type)?.value || '';
 
-    const year = parseInt(getPart('year'), 10) || date.getUTCFullYear();
-    const month = parseInt(getPart('month'), 10) || (date.getUTCMonth() + 1);
-    const day = parseInt(getPart('day'), 10) || date.getUTCDate();
-    const hour = parseInt(getPart('hour'), 10) || date.getUTCHours();
-    const minute = parseInt(getPart('minute'), 10) || date.getUTCMinutes();
-    const second = parseInt(getPart('second'), 10) || date.getUTCSeconds();
+    const parsedYear = Number.parseInt(getPart('year'), 10);
+    const parsedMonth = Number.parseInt(getPart('month'), 10);
+    const parsedDay = Number.parseInt(getPart('day'), 10);
+    const parsedHour = Number.parseInt(getPart('hour'), 10);
+    const parsedMinute = Number.parseInt(getPart('minute'), 10);
+    const parsedSecond = Number.parseInt(getPart('second'), 10);
+
+    const year = Number.isFinite(parsedYear) ? parsedYear : date.getUTCFullYear();
+    const month = Number.isFinite(parsedMonth) ? parsedMonth : date.getUTCMonth() + 1;
+    const day = Number.isFinite(parsedDay) ? parsedDay : date.getUTCDate();
+    const hour = Number.isFinite(parsedHour) ? parsedHour % 24 : date.getUTCHours();
+    const minute = Number.isFinite(parsedMinute) ? parsedMinute : date.getUTCMinutes();
+    const second = Number.isFinite(parsedSecond) ? parsedSecond : date.getUTCSeconds();
     const weekday = getPart('weekday') || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][date.getUTCDay()];
     
     const monthsEnShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -339,9 +321,23 @@ export function getCurrentTimeCalendarState(
   const adDateIso = `${adYear}-${String(adMonth).padStart(2, '0')}-${String(adDay).padStart(2, '0')}`;
   const adDateFormatted = `${adDay} ${adMonthStr} ${adYear} (${adWeekday})`;
 
-  // BS Calculation derived from localized AD date
+  // BS Calculation derived directly from localized AD calendar components (DST-safe)
+  const bsExact = rawAdYmdToBs(adYear, adMonth, adDay);
   const localizedAdDateObj = new Date(adYear, adMonth - 1, adDay);
-  const bsInfo = getBsDateFromAdDate(localizedAdDateObj);
+  const weekdayIdx = localizedAdDateObj.getDay();
+  const bsMonthIndex = bsExact.month - 1;
+  const bsInfo = {
+    year: bsExact.year,
+    monthIndex: bsMonthIndex,
+    monthNameNp: BS_MONTHS_NP[bsMonthIndex % 12] || 'बैशाख',
+    monthNameEn: BS_MONTHS_EN[bsMonthIndex % 12] || 'Baisakh',
+    day: bsExact.day,
+    weekdayNp: BS_WEEKDAYS_NP[weekdayIdx],
+    weekdayEn: BS_WEEKDAYS_EN[weekdayIdx],
+    bsDateStr: `${bsExact.year}-${String(bsExact.month).padStart(2, '0')}-${String(bsExact.day).padStart(2, '0')}`,
+    bsDateFormattedNp: `वि.सं. ${toNepaliDigits(bsExact.year)} ${BS_MONTHS_NP[bsMonthIndex % 12] || 'बैशाख'} ${toNepaliDigits(bsExact.day)} (${BS_WEEKDAYS_NP[weekdayIdx]})`,
+    bsDateFormattedEn: `BS ${bsExact.year} ${BS_MONTHS_EN[bsMonthIndex % 12] || 'Baisakh'} ${bsExact.day} (${BS_WEEKDAYS_EN[weekdayIdx].substring(0, 3)})`,
+  };
 
   // Timezone & Clock formatting
   let time12h = '';
@@ -448,12 +444,10 @@ export function formatCentralDualDate(dateInput?: string | Date | number, timeZo
   const validDate = isNaN(dateObj.getTime()) ? new Date() : dateObj;
   
   const localParts = getLocalizedDateParts(validDate, timeZone);
-  const localizedAdObj = new Date(localParts.year, localParts.month - 1, localParts.day);
-
-  const bsInfo = getBsDateFromAdDate(localizedAdObj);
-  const mPadded = String(bsInfo.monthIndex + 1).padStart(2, '0');
-  const dPadded = String(bsInfo.day).padStart(2, '0');
-  const bsDateStr = `${bsInfo.year}-${mPadded}-${dPadded} B.S.`;
+  const bsRes = rawAdYmdToBs(localParts.year, localParts.month, localParts.day);
+  const mPadded = String(bsRes.month).padStart(2, '0');
+  const dPadded = String(bsRes.day).padStart(2, '0');
+  const bsDateStr = `${bsRes.year}-${mPadded}-${dPadded} B.S.`;
 
   const adYear = localParts.year;
   const adMonthPadded = String(localParts.month).padStart(2, '0');
@@ -483,53 +477,28 @@ export function formatCentralDualDate(dateInput?: string | Date | number, timeZo
   };
 }
 
-// React Hook for Continuous Real-Time Clock & Calendar Awareness
+// React Hook for Continuous Real-Time Clock & Calendar Awareness (100% autonomous device clock)
 export function useTimeCalendar(selectedTimeZone: string = 'Asia/Kathmandu') {
-  const [syncMeta, setSyncMeta] = useState<{
-    lastSyncTime?: string;
-    nextSyncTime?: string;
-    syncStatus?: 'synchronized' | 'syncing' | 'error';
-    syncErrorText?: string | null;
-  }>({
-    syncStatus: 'syncing',
-    syncErrorText: null,
-  });
-
   const [state, setState] = useState<TimeCalendarState>(() =>
-    getCurrentTimeCalendarState(new Date(), selectedTimeZone, false, syncMeta)
+    getCurrentTimeCalendarState(new Date(), selectedTimeZone, false, {
+      syncStatus: 'synchronized',
+      syncErrorText: null,
+    })
   );
 
-  const fetchServerTimeSync = useCallback(async () => {
-    try {
-      const res = await fetch('/api/time');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      setSyncMeta({
-        lastSyncTime: json.lastSyncTime || new Date().toISOString(),
-        nextSyncTime: json.nextSyncTime || new Date(Date.now() + 30000).toISOString(),
-        syncStatus: 'synchronized',
-        syncErrorText: null,
-      });
-    } catch (err: any) {
-      setSyncMeta({
-        syncStatus: 'error',
-        syncErrorText: 'Unable to synchronize date and time.',
-      });
-    }
-  }, []);
-
   useEffect(() => {
-    fetchServerTimeSync();
-    const syncInterval = setInterval(fetchServerTimeSync, 30000); // Sync every 30 seconds
-    return () => clearInterval(syncInterval);
-  }, [fetchServerTimeSync]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setState(getCurrentTimeCalendarState(new Date(), selectedTimeZone, false, syncMeta));
-    }, 1000);
+    const updateNow = () => {
+      setState(
+        getCurrentTimeCalendarState(new Date(), selectedTimeZone, false, {
+          syncStatus: 'synchronized',
+          syncErrorText: null,
+        })
+      );
+    };
+    updateNow();
+    const timer = setInterval(updateNow, 1000);
     return () => clearInterval(timer);
-  }, [selectedTimeZone, syncMeta]);
+  }, [selectedTimeZone]);
 
   return state;
 }

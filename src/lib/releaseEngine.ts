@@ -3,7 +3,7 @@ import path from 'path';
 import { execSync } from 'child_process';
 import nodemailer from 'nodemailer';
 
-import NepaliDate from 'nepali-date-converter';
+import { getDateInTimeZone } from '../services/nepaliCalendarFullData';
 import { loadSmtpConfig } from '../services/smtpConfigService';
 
 function escapeReleaseHtml(value: unknown): string {
@@ -24,12 +24,9 @@ export async function dispatchUpdateReportEmail(
   const smtpCfg = loadSmtpConfig();
   const recipient = smtpCfg.adminEmail || 'sudipadhikari8107@gmail.com';
   const now = new Date();
-  const adDate = now.toISOString().slice(0, 10);
-  let bsDate = adDate;
-  try {
-    const bs = new NepaliDate(now);
-    bsDate = `${bs.getYear()}-${String(bs.getMonth() + 1).padStart(2, '0')}-${String(bs.getDate()).padStart(2, '0')}`;
-  } catch {}
+  const npNow = getDateInTimeZone(now, 'Asia/Kathmandu');
+  const adDate = npNow.adDateStr;
+  const bsDate = npNow.bsDateStr;
   const timeStr = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' });
   const timestampIso = now.toISOString();
   const safeVersion = escapeReleaseHtml(version);
@@ -635,7 +632,7 @@ export async function generateAIChangeSummary(
 // Update CHANGELOG.md file in both /docs/CHANGELOG.md and /CHANGELOG.md
 export function updateChangelogFile(record: VersionReleaseRecord) {
   ensureDocsDirectory();
-  const dateStr = new Date().toISOString().slice(0, 10);
+  const dateStr = getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr;
 
   const entryMarkdown = `
 ## [${record.version.replace(/^v/, '')}] - ${dateStr}

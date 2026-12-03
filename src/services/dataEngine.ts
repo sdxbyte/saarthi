@@ -12,6 +12,7 @@
  */
 
 import { OFFICIAL_DATA_SOURCES, DataSourceRegistryItem } from './dataSources';
+import { getDateInTimeZone } from './nepaliCalendarFullData';
 
 export type FreshnessStatus = 'LIVE' | 'RECENT' | 'STALE' | 'SOURCE_UNAVAILABLE' | 'VALIDATION_FAILED';
 export type SourceTierLevel = 'PRIMARY' | 'SECONDARY' | 'CACHED_FALLBACK';
@@ -223,6 +224,7 @@ class SaarthiDataEngine {
       health.lastSuccessIso = new Date().toISOString();
       this.healthRegistry.set(sourceId, health);
 
+      const npNow = getDateInTimeZone(new Date(), 'Asia/Kathmandu');
       const metadata: DataEngineMetadata = {
         sourceId,
         sourceName: options.sourceName,
@@ -234,8 +236,8 @@ class SaarthiDataEngine {
         freshnessStatus: 'LIVE',
         validationStatus: 'VALIDATED',
         sourcePriority,
-        adDate: new Date().toISOString().slice(0, 10),
-        bsDate: '२०८३ भाद्र ०१',
+        adDate: npNow.adDateStr,
+        bsDate: `${npNow.bsDateStr} B.S.`,
         timeNpt: new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
         cached: false,
         ttlSeconds: options.ttlSeconds || 300,
@@ -277,6 +279,7 @@ class SaarthiDataEngine {
 
     // 7. Last resort: Verified Static Fallback Data
     const staticData = fetchers.staticFallback();
+    const npStatic = getDateInTimeZone(new Date(), 'Asia/Kathmandu');
     const staticMeta: DataEngineMetadata = {
       sourceId,
       sourceName: options.sourceName,
@@ -288,8 +291,8 @@ class SaarthiDataEngine {
       freshnessStatus: 'STALE',
       validationStatus: 'FALLBACK_VERIFIED',
       sourcePriority: 'CACHED_FALLBACK',
-      adDate: new Date().toISOString().slice(0, 10),
-      bsDate: '२०८३ भाद्र ०१',
+      adDate: npStatic.adDateStr,
+      bsDate: `${npStatic.bsDateStr} B.S.`,
       timeNpt: new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
       cached: true,
       ttlSeconds: options.ttlSeconds || 300,

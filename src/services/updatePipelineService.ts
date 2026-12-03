@@ -229,8 +229,7 @@ export async function executeMasterUpdatePipeline(
 ): Promise<UpdateManifest> {
   const now = new Date();
   const dual = formatDualDate(now);
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const dayOfWeek = days[now.getDay()];
+  const dayOfWeek = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Kathmandu', weekday: 'long' }).format(now);
 
   // 1. Get persistent update number
   const updateNumber = await getNextUpdateNumberAsync();
@@ -261,10 +260,10 @@ export async function executeMasterUpdatePipeline(
       updateId,
       updateNumber,
       version: currentVer,
-      adDateStr: dual.adDateStr || now.toISOString().slice(0, 10),
-      adTimeStr: dual.timeStr || now.toLocaleTimeString(),
+      adDateStr: dual.adDateStr,
+      adTimeStr: dual.timeStr || now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
       dayOfWeek,
-      bsDateStr: dual.bsDateStr || '२०८३',
+      bsDateStr: dual.bsDateStr,
       timeZone: 'Asia/Kathmandu',
       timestampIso: now.toISOString(),
       updateType: params.updateType || 'Maintenance',
@@ -318,10 +317,10 @@ export async function executeMasterUpdatePipeline(
     synchronizationId: syncId,
     updateNumber,
     version: currentVer,
-    adDateStr: dual.adDateStr || now.toISOString().slice(0, 10),
-    adTimeStr: dual.timeStr || now.toLocaleTimeString(),
+    adDateStr: dual.adDateStr,
+    adTimeStr: dual.timeStr || now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
     dayOfWeek,
-    bsDateStr: dual.bsDateStr || '२०८३ श्रावण २५ गते',
+    bsDateStr: dual.bsDateStr,
     timeZone: 'Asia/Kathmandu',
     updateType: params.updateType || 'Feature',
     summary: params.summary,
@@ -345,10 +344,10 @@ export async function executeMasterUpdatePipeline(
     updateId,
     updateNumber,
     version: currentVer,
-    adDateStr: dual.adDateStr || now.toISOString().slice(0, 10),
-    adTimeStr: dual.timeStr || now.toLocaleTimeString(),
+    adDateStr: dual.adDateStr,
+    adTimeStr: dual.timeStr || now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
     dayOfWeek,
-    bsDateStr: dual.bsDateStr || '२०८३ श्रावण २५ गते',
+    bsDateStr: dual.bsDateStr,
     timeZone: 'Asia/Kathmandu',
     timestampIso: now.toISOString(),
     updateType: params.updateType || 'Feature',

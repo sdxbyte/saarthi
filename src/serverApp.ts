@@ -7,7 +7,7 @@ import dns from 'dns/promises';
 import crypto from 'crypto';
 import { execSync } from 'child_process';
 import nodemailer from 'nodemailer';
-import NepaliDate from 'nepali-date-converter';
+import { getDateInTimeZone } from './services/nepaliCalendarFullData';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import cookieParser from 'cookie-parser';
@@ -306,12 +306,8 @@ const proxyLimiter = rateLimit({
 
 // Helper: Check if email is an authorized Super Admin / Owner
 function formatBsDate(d: Date = new Date()): string {
-  try {
-    const bs = new NepaliDate(d);
-    return `${bs.getYear()}-${String(bs.getMonth() + 1).padStart(2, '0')}-${String(bs.getDate()).padStart(2, '0')} B.S.`;
-  } catch {
-    return '2083-04-21 B.S.';
-  }
+  const npDate = getDateInTimeZone(d, 'Asia/Kathmandu');
+  return `${npDate.bsDateStr} B.S.`;
 }
 
 // Server-Side In-Memory Admin Session Registry
@@ -748,13 +744,14 @@ app.get('/api/app/sync-info', async (req, res) => {
     latestRelease?.commitSha || '',
   ].filter(Boolean);
 
+  const npToday = getDateInTimeZone(now, 'Asia/Kathmandu');
   res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: 'ok',
     version,
     serverTimeIso: now.toISOString(),
-    adDate: now.toISOString().split('T')[0],
-    bsDate: formatBsDate(now),
+    adDate: npToday.adDateStr,
+    bsDate: `${npToday.bsDateStr} B.S.`,
     dataRevision: revisionParts.join('-'),
     websiteUrl: 'https://saarthi.dpdns.org',
     apkDownloadUrl: 'https://github.com/sdxbyte/saarthi/releases/latest/download/saarthi-latest.apk',
@@ -1606,7 +1603,7 @@ app.post('/api/receipt/scan', async (req, res) => {
         .filter(Boolean);
 
       let merchantName = 'Receipt Statement';
-      let date = new Date().toISOString().slice(0, 10);
+      let date = getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr;
       let taxAmount = 0;
       const items: Array<{ name: string; price: number }> = [];
 
@@ -2285,66 +2282,42 @@ function getNextEmailSerial(): { serialNo: string; emailNumber: number } {
 // Server-side Centralized Dual Date Formatter Helper
 function getServerDualDate(d: Date = new Date(), targetTz: string = 'Asia/Kathmandu') {
   const daysEn = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  
-  let adYear = d.getFullYear();
-  let adMonth = String(d.getMonth() + 1).padStart(2, '0');
-  let adDay = String(d.getDate()).padStart(2, '0');
-  let weekdayEn = daysEn[d.getDay()];
-
+  let safeTz = targetTz || 'Asia/Kathmandu';
   try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: targetTz,
-      year: 'numeric', month: 'numeric', day: 'numeric', weekday: 'long',
-    }).formatToParts(d);
-    const getPart = (type: string) => parts.find((p) => p.type === type)?.value || '';
-    adYear = parseInt(getPart('year'), 10) || adYear;
-    adMonth = String(parseInt(getPart('month'), 10) || d.getMonth() + 1).padStart(2, '0');
-    adDay = String(parseInt(getPart('day'), 10) || d.getDate()).padStart(2, '0');
-    weekdayEn = getPart('weekday') || weekdayEn;
-  } catch (e) {}
-
-  const adDateStr = `${adYear}-${adMonth}-${adDay} A.D.`;
-
-  let bsDateStr = '2083-04-21 B.S.';
-  try {
-    const localizedAd = new Date(adYear, parseInt(adMonth, 10) - 1, parseInt(adDay, 10));
-    const bs = new NepaliDate(localizedAd);
-    const bsYear = bs.getYear();
-    const bsMonthPadded = String(bs.getMonth() + 1).padStart(2, '0');
-    const bsDayPadded = String(bs.getDate()).padStart(2, '0');
-    bsDateStr = `${bsYear}-${bsMonthPadded}-${bsDayPadded} B.S.`;
-  } catch (e) {
-    const anchorAd = new Date(2026, 3, 14);
-    const diffDays = Math.floor((d.getTime() - anchorAd.getTime()) / (1000 * 60 * 60 * 24));
-    let bsYear = 2083;
-    let dayCount = diffDays;
-    while (dayCount >= 365) { bsYear += 1; dayCount -= 365; }
-    while (dayCount < 0) { bsYear -= 1; dayCount += 365; }
-    const monthDays = [31, 31, 32, 32, 31, 30, 30, 30, 29, 30, 29, 31];
-    let monthIndex = 0;
-    while (monthIndex < 12 && dayCount >= monthDays[monthIndex]) {
-      dayCount -= monthDays[monthIndex];
-      monthIndex++;
-    }
-    const bsDay = Math.max(1, Math.min(32, Math.floor(dayCount) + 1));
-    const bsMonthPadded = String(monthIndex + 1).padStart(2, '0');
-    const bsDayPadded = String(bsDay).padStart(2, '0');
-    bsDateStr = `${bsYear}-${bsMonthPadded}-${bsDayPadded} B.S.`;
+    new Intl.DateTimeFormat('en-US', { timeZone: safeTz }).format(d);
+  } catch {
+    safeTz = 'Asia/Kathmandu';
   }
 
-  let timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+  let weekdayEn = daysEn[d.getDay()];
   try {
-    timeStr = d.toLocaleTimeString('en-US', { timeZone: targetTz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-  } catch (e) {}
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: safeTz,
+      weekday: 'long',
+    }).formatToParts(d);
+    weekdayEn = parts.find((p) => p.type === 'weekday')?.value || weekdayEn;
+  } catch {}
+
+  const tzDate = getDateInTimeZone(d, safeTz);
+  const adDateStr = `${tzDate.adDateStr} A.D.`;
+  const bsDateStr = `${tzDate.bsDateStr} B.S.`;
+
+  let timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+  let time24h = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, hourCycle: 'h23' });
+  try {
+    timeStr = d.toLocaleTimeString('en-US', { timeZone: safeTz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    time24h = d.toLocaleTimeString('en-GB', { timeZone: safeTz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, hourCycle: 'h23' });
+  } catch {}
 
   return {
     weekdayEn,
     adDateStr,
     bsDateStr,
     timeStr,
-    timeZone: targetTz,
+    time24h,
+    timeZone: safeTz,
     timestampIso: d.toISOString(),
-    formattedFull: `${weekdayEn}, ${adDateStr} (${bsDateStr}) at ${timeStr} [${targetTz}]`,
+    formattedFull: `${weekdayEn}, ${adDateStr} (${bsDateStr}) at ${timeStr} [${safeTz}]`,
   };
 }
 
@@ -2373,8 +2346,8 @@ async function fetchWithTimeout(url: string, options: any = {}, timeoutMs: numbe
 // 0. Single Source of Truth Global DateTime Synchronization Endpoint
 app.get('/api/time', (req, res) => {
   const requestedTz = (req.query.tz as string) || 'Asia/Kathmandu';
-  const dates = getServerDualDate(new Date(), requestedTz);
   const now = new Date();
+  const dates = getServerDualDate(now, requestedTz);
   const nextSync = new Date(now.getTime() + 30000); // 30 second refresh window
 
   return res.json({
@@ -2383,8 +2356,8 @@ app.get('/api/time', (req, res) => {
     bsDateStr: dates.bsDateStr,
     timeStr: dates.timeStr,
     time12h: dates.timeStr,
-    time24h: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
-    timeZone: requestedTz,
+    time24h: dates.time24h,
+    timeZone: dates.timeZone,
     unixTimestampSec: Math.floor(now.getTime() / 1000),
     timestampIso: dates.timestampIso,
     lastSyncTime: dates.timestampIso,
@@ -3392,7 +3365,7 @@ app.get('/api/calendar/convert', (req, res) => {
     const converted = convertBsToAdDetailed(year, month, day);
     return res.json({ success: true, type: 'bs_to_ad', result: converted });
   } else if (type === 'ad_to_bs') {
-    const dateStr = (req.query.date as string) || new Date().toISOString().split('T')[0];
+    const dateStr = (req.query.date as string) || getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr;
     const converted = convertAdToBsDetailed(dateStr);
     return res.json({ success: true, type: 'ad_to_bs', result: converted });
   } else if (type === 'age') {
@@ -3416,7 +3389,7 @@ app.get('/api/live/holidays', async (req, res) => {
     if (response.ok) {
       const json = await response.json();
       const mapped = json.slice(0, 8).map((h: any, idx: number) => {
-        const hDate = new Date(h.date);
+        const hDate = new Date(`${h.date}T12:00:00Z`);
         const hDual = getServerDualDate(hDate);
         return {
           id: `hol-${idx}`,
@@ -3453,9 +3426,9 @@ app.get('/api/live/holidays', async (req, res) => {
       timeStr: dates.timeStr,
       timestampIso: dates.timestampIso,
       data: [
-        { id: 'hol-1', dateIso: `${dates.timestampIso.split('T')[0]}`, adDateStr: dates.adDateStr, bsDateStr: dates.bsDateStr, localName: 'संविधान दिवस', englishName: 'Constitution Day of Nepal', isNational: true },
+        { id: 'hol-1', dateIso: getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr, adDateStr: dates.adDateStr, bsDateStr: dates.bsDateStr, localName: 'संविधान दिवस', englishName: 'Constitution Day of Nepal', isNational: true },
         { id: 'hol-2', dateIso: '2026-10-15', adDateStr: '2026-10-15 A.D.', bsDateStr: '2083-06-29 B.S.', localName: 'विजया दशमी (दशैं)', englishName: 'Vijaya Dashami (Dashain)', isNational: true },
-        { id: 'hol-3', dateIso: '2026-11-08', adDateStr: '2026-11-08 A.D.', bsDateStr: '2083-07-23 B.S.', localName: 'लक्ष्मी पूजा (तिहार)', englishName: 'Laxmi Puja (Tihar)', isNational: true },
+        { id: 'hol-3', dateIso: '2026-11-08', adDateStr: '2026-11-08 A.D.', bsDateStr: '2083-07-22 B.S.', localName: 'लक्ष्मी पूजा (तिहार)', englishName: 'Laxmi Puja (Tihar)', isNational: true },
       ],
       error: err.message,
     });

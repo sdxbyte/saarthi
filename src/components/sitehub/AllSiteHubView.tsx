@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { getDateInTimeZone } from '../../services/nepaliCalendarFullData';
 import {
   Search,
   ExternalLink,
@@ -163,13 +164,17 @@ export const AllSiteHubView: React.FC<AllSiteHubViewProps> = ({ currentLang = 'e
     status: string;
     totalSites: number;
     newSitesCount: number;
-  }>({
-    lastSyncAd: new Date().toISOString().split('T')[0],
-    lastSyncBs: '2083-06-07',
-    lastSyncTime: new Date().toLocaleTimeString(),
-    status: 'synced',
-    totalSites: ALLSITEHUB_SITES.length,
-    newSitesCount: 0,
+  }>(() => {
+    const now = new Date();
+    const np = getDateInTimeZone(now, 'Asia/Kathmandu');
+    return {
+      lastSyncAd: np.adDateStr,
+      lastSyncBs: np.bsDateStr,
+      lastSyncTime: now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
+      status: 'synced',
+      totalSites: ALLSITEHUB_SITES.length,
+      newSitesCount: 0,
+    };
   });
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
@@ -197,10 +202,11 @@ export const AllSiteHubView: React.FC<AllSiteHubViewProps> = ({ currentLang = 'e
           if (isMounted && data.success && Array.isArray(data.sites) && data.sites.length > 0) {
             setLiveSites(data.sites);
             if (data.status) {
+              const npNow = getDateInTimeZone(new Date(), 'Asia/Kathmandu');
               setSyncStatus({
-                lastSyncAd: data.status.lastSyncAd || new Date().toISOString().split('T')[0],
-                lastSyncBs: data.status.lastSyncBs || '2083-06-07',
-                lastSyncTime: data.status.lastSyncTime || new Date().toLocaleTimeString(),
+                lastSyncAd: data.status.lastSyncAd || npNow.adDateStr,
+                lastSyncBs: data.status.lastSyncBs || npNow.bsDateStr,
+                lastSyncTime: data.status.lastSyncTime || new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
                 status: data.status.status || 'synced',
                 totalSites: data.count || data.sites.length,
                 newSitesCount: data.status.newSitesCount || 0,

@@ -76,14 +76,15 @@ interface LiveHighlightState {
   notices: Array<{ title: string; source: string; url?: string; date?: string }>;
 }
 
-function getKathmanduGreeting(isNe: boolean): string {
+function getKathmanduGreeting(isNe: boolean, timeZone: string = 'Asia/Kathmandu'): string {
   try {
     const hourStr = new Intl.DateTimeFormat('en-US', {
       hour: 'numeric',
       hour12: false,
-      timeZone: 'Asia/Kathmandu',
+      timeZone,
     }).format(new Date());
-    const hr = Number.parseInt(hourStr, 10) || 12;
+    const parsedHr = Number.parseInt(hourStr, 10);
+    const hr = Number.isFinite(parsedHr) ? parsedHr % 24 : 12;
     if (hr < 12) return isNe ? 'शुभ बिहानी' : 'Good Morning';
     if (hr < 17) return isNe ? 'शुभ दिउँसो' : 'Good Afternoon';
     return isNe ? 'शुभ साँझ' : 'Good Evening';
@@ -1001,14 +1002,14 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <p className="text-xs font-medium text-blue-200 truncate">
-                  {getKathmanduGreeting(isNe)}
+                  {getKathmanduGreeting(isNe, timeState.timeZoneIana)}
                   {userProfile.isLoggedIn && userProfile.name ? `, ${userProfile.name.split(' ')[0]}` : ''}
                 </p>
                 <h1 className="text-lg sm:text-2xl font-semibold tracking-tight text-white leading-snug">
                   {isNe ? timeState.bsFormattedNp : timeState.bsFormattedEn}
                 </h1>
                 <p className="text-[11px] font-mono text-slate-300 tabular-nums truncate">
-                  {timeState.time12h} NPT · {timeState.adDateFormatted} AD
+                  {timeState.time12h} {timeState.tzAbbrev} · {timeState.adDateFormatted} AD
                 </p>
               </div>
 
@@ -1298,7 +1299,7 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
                       ? isNe
                         ? `स्वागत छ, ${userProfile.name}`
                         : `Welcome back, ${userProfile.name}`
-                      : getKathmanduGreeting(isNe)}
+                      : getKathmanduGreeting(isNe, timeState.timeZoneIana)}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{isNe ? timeState.bsFormattedNp : `${timeState.bsFormattedEn} BS`}</span>
@@ -1369,7 +1370,11 @@ export const EditorialHomeView: React.FC<EditorialHomeViewProps> = ({
               <div className="hidden lg:flex flex-col justify-between gap-4 w-[280px] shrink-0 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/15 p-5 shadow-lg">
                 <div className="space-y-1">
                   <span className="text-[10px] font-mono uppercase tracking-wider text-blue-200/80 block">
-                    {isNe ? 'काठमाडौँ समय (NPT)' : 'Kathmandu Time (NPT)'}
+                    {timeState.timeZoneIana === 'Asia/Kathmandu'
+                      ? isNe
+                        ? 'काठमाडौँ समय (NPT)'
+                        : 'Kathmandu Time (NPT)'
+                      : `${timeState.countryName} (${timeState.tzAbbrev})`}
                   </span>
                   <div className="text-2xl font-mono font-semibold text-white tabular-nums tracking-tight">
                     {timeState.time12h}

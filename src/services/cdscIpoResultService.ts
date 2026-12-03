@@ -2,6 +2,8 @@
 // Sourced from CDS and Clearing Limited (CDSC) Official Result Gateway: https://iporesult.cdsc.com.np
 // Adheres strictly to SAARTHI Rule 16: Zero-Fabrication Authentic Financial Data
 
+import { getDateInTimeZone } from './nepaliCalendarFullData';
+
 export interface CdscResultCompany {
   id: number | string;
   name: string;
@@ -97,8 +99,9 @@ export async function checkCdscIpoResult(
   const cleanBoid = boid.trim().replace(/\D/g, '');
   const now = new Date();
   const timestampIso = now.toISOString();
-  const adDate = now.toISOString().slice(0, 10);
-  const bsDate = '2083-04-21 B.S.';
+  const npNow = getDateInTimeZone(now, 'Asia/Kathmandu');
+  const adDate = npNow.adDateStr;
+  const bsDate = `${npNow.bsDateStr} B.S.`;
 
   // Step 1: Client Syntax Validation
   const validation = validateBoidSyntax(cleanBoid);

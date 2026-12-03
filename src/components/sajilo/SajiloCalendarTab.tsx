@@ -12,7 +12,8 @@ import {
   Flame,
 } from 'lucide-react';
 import { useGlobalTime } from '../../context/GlobalTimeContext';
-import { convertBsToAd, convertAdToBs, getBsDateFromAdDate } from '../../utils/bsAdConverter';
+import { convertBsToAd, convertAdToBs } from '../../utils/bsAdConverter';
+import { rawAdYmdToBs } from '../../services/nepaliCalendarFullData';
 import { NEPAL_CITIES_PANCHANG, getMicroPanchangForCity } from '../../data/sajiloPanchangData';
 
 interface SajiloCalendarTabProps {
@@ -25,23 +26,23 @@ interface SajiloCalendarTabProps {
 export const SajiloCalendarTab: React.FC<SajiloCalendarTabProps> = ({
   currentLang,
   devanagariNumerals,
-  onNavigateToSaait,
-  onNavigateToKundali,
 }) => {
   const { timeState } = useGlobalTime();
-  const initialNow = React.useMemo(() => new Date(), []);
-  const initialBs = React.useMemo(() => getBsDateFromAdDate(initialNow), [initialNow]);
+  const liveBs = React.useMemo(
+    () => rawAdYmdToBs(timeState.adYear, timeState.adMonth, timeState.adDay),
+    [timeState.adYear, timeState.adMonth, timeState.adDay]
+  );
 
-  // Selected City for Panchang
+  // Selected City for Panchang (tracks live BS month from global clock)
   const [selectedCityId, setSelectedCityId] = useState<string>('ktm');
-  const microPanchang = getMicroPanchangForCity(selectedCityId, initialBs.monthIndex + 1);
+  const microPanchang = getMicroPanchangForCity(selectedCityId, liveBs.month);
 
   // Converter State
   const [convMode, setConvMode] = useState<'bsToAd' | 'adToBs'>('bsToAd');
-  const [bsYear, setBsYear] = useState<number>(initialBs.year);
-  const [bsMonth, setBsMonth] = useState<number>(initialBs.monthIndex + 1);
-  const [bsDay, setBsDay] = useState<number>(initialBs.day);
-  const [adDateInput, setAdDateInput] = useState<string>(initialNow.toISOString().slice(0, 10));
+  const [bsYear, setBsYear] = useState<number>(liveBs.year);
+  const [bsMonth, setBsMonth] = useState<number>(liveBs.month);
+  const [bsDay, setBsDay] = useState<number>(liveBs.day);
+  const [adDateInput, setAdDateInput] = useState<string>(timeState.adDateIso);
 
   const formatDigits = (val: string | number): string => {
     if (!devanagariNumerals) return String(val);
@@ -60,16 +61,19 @@ export const SajiloCalendarTab: React.FC<SajiloCalendarTabProps> = ({
     'कार्तिक', 'मंसिर', 'पुस', 'माघ', 'फागुन', 'चैत',
   ];
 
-  const holidaysList = [
-    { nameNp: 'हरितालिका तीज', nameEn: 'Haritalika Teej', bsDate: '२०८३ भदौ २०', adDate: '4 Sep 2026', type: 'Public Holiday' },
-    { nameNp: 'इन्द्रजात्रा (काठमाडौँ उपत्यका)', nameEn: 'Indra Jatra (Valley)', bsDate: '२०८३ असोज ०८', adDate: '24 Sep 2026', type: 'Valley Holiday' },
-    { nameNp: 'घटस्थापना (दशैं आरम्भ)', nameEn: 'Ghatasthapana (Dashain Starts)', bsDate: '२०८३ असोज २४', adDate: '10 Oct 2026', type: 'Festival' },
-    { nameNp: 'विजया दशमी (दशैं टीका)', nameEn: 'Vijaya Dashami (Tika)', bsDate: '२०८३ कार्तिक ०३', adDate: '19 Oct 2026', type: 'National Public Holiday' },
-    { nameNp: 'लक्ष्मीपूजा (दीपावली/तिहार)', nameEn: 'Laxmi Puja (Deepawali)', bsDate: '२०८३ कार्तिक २२', adDate: '7 Nov 2026', type: 'National Public Holiday' },
-    { nameNp: 'भाइटीका (तिहार)', nameEn: 'Bhai Tika (Tihar)', bsDate: '२०८३ कार्तिक २४', adDate: '9 Nov 2026', type: 'National Public Holiday' },
-    { nameNp: 'छठ पर्व', nameEn: 'Chhath Parva', bsDate: '२०८३ कार्तिक ३०', adDate: '15 Nov 2026', type: 'Public Holiday' },
-    { nameNp: 'माघे संक्रान्ति', nameEn: 'Maghe Sankranti', bsDate: '२०८३ माघ ०१', adDate: '15 Jan 2027', type: 'Public Holiday' },
-  ];
+  const holidaysList = React.useMemo(
+    () => [
+      { nameNp: 'हरितालिका तीज', nameEn: 'Haritalika Teej', bsDate: '२०८३ भदौ १८', adDate: convertBsToAd(2083, 5, 18), type: 'Women Holiday' },
+      { nameNp: 'संविधान दिवस', nameEn: 'Constitution Day', bsDate: '२०८३ असोज ०३', adDate: convertBsToAd(2083, 6, 3), type: 'National Public Holiday' },
+      { nameNp: 'घटस्थापना (दशैं आरम्भ)', nameEn: 'Ghatasthapana (Dashain Starts)', bsDate: '२०८३ असोज २५', adDate: convertBsToAd(2083, 6, 25), type: 'Festival' },
+      { nameNp: 'विजया दशमी (दशैं टीका)', nameEn: 'Vijaya Dashami (Tika)', bsDate: '२०८३ असोज २९', adDate: convertBsToAd(2083, 6, 29), type: 'National Public Holiday' },
+      { nameNp: 'लक्ष्मीपूजा (दीपावली/तिहार)', nameEn: 'Laxmi Puja (Deepawali)', bsDate: '२०८३ कार्तिक २२', adDate: convertBsToAd(2083, 7, 22), type: 'National Public Holiday' },
+      { nameNp: 'भाइटीका (तिहार)', nameEn: 'Bhai Tika (Tihar)', bsDate: '२०८३ कार्तिक २४', adDate: convertBsToAd(2083, 7, 24), type: 'National Public Holiday' },
+      { nameNp: 'छठ पर्व', nameEn: 'Chhath Parva', bsDate: '२०८३ कार्तिक २९', adDate: convertBsToAd(2083, 7, 29), type: 'Public Holiday' },
+      { nameNp: 'उधौली पर्व / योमरी पुन्ही', nameEn: 'Udhauli & Yomari Punhi', bsDate: '२०८३ मंसिर २९', adDate: convertBsToAd(2083, 8, 29), type: 'Public Holiday' },
+    ],
+    []
+  );
 
   return (
     <div className="space-y-6">

@@ -149,7 +149,7 @@ export const EditorialHeader: React.FC<EditorialHeaderProps> = ({
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
               ·
             </span>
-            <span className="tabular-nums">{timeState.time12h} NPT</span>
+            <span className="tabular-nums">{timeState.time12h} {timeState.tzAbbrev}</span>
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
               ·
             </span>

@@ -26,6 +26,7 @@ import {
   SyncOutboxItem,
 } from './offlineDb';
 import { convertAdToBs } from '../utils/bsAdConverter';
+import { getDateInTimeZone } from './nepaliCalendarFullData';
 import { isNativeAndroidShell } from '../utils/apiClient';
 import { KeeperItem } from '../types/sajiloTypes';
 
@@ -95,7 +96,7 @@ export function buildBlueprintCompliantPayload(
       ownerId: uid,
       title: clampStr(raw.title, 160, 'Untitled Reminder'),
       category: clampStr(raw.category, 40, 'other'),
-      expiryDateAd: clampStr(raw.expiryDateAd, 32, new Date().toISOString().slice(0, 10)),
+      expiryDateAd: clampStr(raw.expiryDateAd, 32, getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr),
       remindDaysBefore: Math.max(0, Math.min(3650, Math.floor(Number(raw.remindDaysBefore ?? 30)))),
       version: Math.max(1, Math.floor(version)),
       deviceId: safeDeviceId,
@@ -255,7 +256,8 @@ export function createFirestoreTransport(): CloudTransport {
       const path = `users/${uid}/syncHistory/${safeId}`;
       try {
         const now = new Date();
-        const adDate = now.toISOString().slice(0, 10);
+        const npNow = getDateInTimeZone(now, 'Asia/Kathmandu');
+        const adDate = npNow.adDateStr;
         const bsDate = convertAdToBs(adDate);
         await setDoc(fsDoc(db, 'users', uid, 'syncHistory', safeId), {
           id: safeId,
@@ -920,12 +922,13 @@ export function detectLegacyLocalData(): LegacyLocalSnapshot {
 }
 
 export function createPreMigrationBackupJson(snapshot: LegacyLocalSnapshot): string {
+  const npNow = getDateInTimeZone(new Date(), 'Asia/Kathmandu');
   return JSON.stringify(
     {
       schema: 'saarthi-pre-migration-backup-v1',
       exportedAtIso: new Date().toISOString(),
-      adDate: new Date().toISOString().slice(0, 10),
-      bsDate: convertAdToBs(new Date().toISOString().slice(0, 10)),
+      adDate: npNow.adDateStr,
+      bsDate: convertAdToBs(npNow.adDateStr),
       keeperItems: snapshot.keeperItems,
     },
     null,

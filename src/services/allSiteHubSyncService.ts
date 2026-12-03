@@ -4,7 +4,7 @@ import https from 'https';
 import http from 'http';
 import { ALLSITEHUB_SITES, ALLSITEHUB_CATEGORIES, ALLSITEHUB_REGIONS, AllSiteHubSite } from '../data/allSiteHubData';
 import { recordAuditEventAsync } from './audit';
-import NepaliDate from 'nepali-date-converter';
+import { getDateInTimeZone } from './nepaliCalendarFullData';
 
 const CACHE_FILE_PATH = path.join(process.cwd(), 'src', 'data', 'allSiteHubLiveCache.json');
 const SYNC_INTERVAL_MS = 6 * 60 * 60 * 1000; // 6 hours
@@ -25,19 +25,23 @@ export interface AllSiteHubSyncStatus {
 
 class AllSiteHubSyncEngine {
   private currentSites: AllSiteHubSite[] = [...ALLSITEHUB_SITES];
-  private syncStatus: AllSiteHubSyncStatus = {
-    lastSyncIso: new Date().toISOString(),
-    lastSyncAd: new Date().toISOString().split('T')[0],
-    lastSyncBs: '',
-    lastSyncTime: new Date().toLocaleTimeString(),
-    totalSites: ALLSITEHUB_SITES.length,
-    newSitesCount: 0,
-    status: 'ready',
-    lastError: null,
-    triggerType: 'init',
-    nextScheduledSyncIso: new Date(Date.now() + SYNC_INTERVAL_MS).toISOString(),
-    sourceUrl: 'https://www.allsitehub.site/',
-  };
+  private syncStatus: AllSiteHubSyncStatus = (() => {
+    const now = new Date();
+    const np = getDateInTimeZone(now, 'Asia/Kathmandu');
+    return {
+      lastSyncIso: now.toISOString(),
+      lastSyncAd: np.adDateStr,
+      lastSyncBs: np.bsDateStr,
+      lastSyncTime: now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' }),
+      totalSites: ALLSITEHUB_SITES.length,
+      newSitesCount: 0,
+      status: 'ready' as const,
+      lastError: null,
+      triggerType: 'init' as const,
+      nextScheduledSyncIso: new Date(now.getTime() + SYNC_INTERVAL_MS).toISOString(),
+      sourceUrl: 'https://www.allsitehub.site/',
+    };
+  })();
   private syncTimer: NodeJS.Timeout | null = null;
   private isSyncing = false;
 
@@ -46,14 +50,10 @@ class AllSiteHubSyncEngine {
     this.loadFromCache();
   }
 
-  private computeBsDate() {
-    try {
-      const now = new Date();
-      const nep = new NepaliDate(now);
-      this.syncStatus.lastSyncBs = `${nep.getYear()}-${String(nep.getMonth() + 1).padStart(2, '0')}-${String(nep.getDate()).padStart(2, '0')}`;
-    } catch {
-      this.syncStatus.lastSyncBs = '2083-06-07';
-    }
+  private computeBsDate(ref: Date = new Date()) {
+    const np = getDateInTimeZone(ref, 'Asia/Kathmandu');
+    this.syncStatus.lastSyncAd = np.adDateStr;
+    this.syncStatus.lastSyncBs = np.bsDateStr;
   }
 
   private loadFromCache() {
@@ -174,10 +174,9 @@ class AllSiteHubSyncEngine {
       }
 
       const now = new Date();
-      this.computeBsDate();
+      this.computeBsDate(now);
       this.syncStatus.lastSyncIso = now.toISOString();
-      this.syncStatus.lastSyncAd = now.toISOString().split('T')[0];
-      this.syncStatus.lastSyncTime = now.toLocaleTimeString();
+      this.syncStatus.lastSyncTime = now.toLocaleTimeString('en-US', { timeZone: 'Asia/Kathmandu' });
       this.syncStatus.totalSites = this.currentSites.length;
       this.syncStatus.newSitesCount = newCount;
       this.syncStatus.status = 'synced';

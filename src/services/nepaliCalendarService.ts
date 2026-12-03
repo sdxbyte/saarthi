@@ -7,7 +7,9 @@ import {
   BS_FULL_CALENDAR_MAP,
   BS_YEARS_MIN,
   BS_YEARS_MAX,
+  formatLocalYmd,
   getBsMonthLength,
+  rawAdYmdToBs,
   rawBsToJsDate,
   rawJsDateToBs,
 } from './nepaliCalendarFullData';
@@ -340,7 +342,7 @@ export function getFestivalAndHoliday(bsMonth: number, bsDay: number, bsYear: nu
     '4-11': { np: 'कामिका एकादशी', en: 'Kamika Ekadashi', holiday: false, isEkadashi: true },
     '4-15': { np: 'खीर खाने दिन (Shrawan 15)', en: 'Kheer Khane Din', holiday: false },
     '4-19': { np: 'नाग पञ्चमी (Nag Panchami)', en: 'Nag Panchami Puja', holiday: false },
-    '4-21': { np: 'श्रावण व्रत तथा पूजा / आजको मिति', en: 'Shrawan Vrata Observance', holiday: false },
+    '4-21': { np: 'श्रावण व्रत तथा पूजा', en: 'Shrawan Vrata Observance', holiday: false },
     '4-26': { np: 'पुत्रदा एकादशी', en: 'Putrada Ekadashi', holiday: false, isEkadashi: true },
     '4-30': { np: 'जनै पूर्णिमा / रक्षाबन्धन / क्वाँटी खाने दिन', en: 'Janai Purnima / Rakshabandhan', holiday: true, reason: 'जनै पूर्णिमा तथा रक्षा बन्धन (सार्वजनिक बिदा)', isPurnima: true, type: 'FESTIVAL' },
     '4-31': { np: 'गाईजात्रा (सापारु / काठमाडौं उपत्यका बिदा)', en: 'Gai Jatra (Kathmandu Valley)', holiday: true, reason: 'गाईजात्रा (काठमाडौं उपत्यका बिदा)', type: 'VALLEY_ONLY' },
@@ -463,17 +465,17 @@ export function getSubhaMuhurats(selectedYear: number = 2083): SubhaMuhuratItem[
     { id: 'm1-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 1, bsMonthNameNp: 'बैशाख', bsDay: 8, bsDateStr: '2083-01-08', adDateStr: '2026-04-21', dayNameNp: 'मंगलबार', tithiNp: 'तृतीया', nakshatraNp: 'रोहिणी', timeWindowNp: 'बिहान ०८:१५ देखि दिउँसो ०१:४५ सम्म', descriptionNp: 'रोहिणी नक्षत्र, अमृत योग, सर्वकार्य सिद्धि लगन', descriptionEn: 'Auspicious Rohini nakshatra wedding muhurat' },
     { id: 'm2-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 1, bsMonthNameNp: 'बैशाख', bsDay: 19, bsDateStr: '2083-01-19', adDateStr: '2026-05-02', dayNameNp: 'शनिबार', tithiNp: 'प्रतिपदा', nakshatraNp: 'स्वाती', timeWindowNp: 'दिउँसो १२:०० देखि साँझ ०६:३० सम्म', descriptionNp: 'स्वाती नक्षत्र, शुभ योग, उत्तम विवाह लग्न', descriptionEn: 'Swati nakshatra prime wedding timing' },
     { id: 'm3-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 2, bsMonthNameNp: 'जेठ', bsDay: 12, bsDateStr: '2083-02-12', adDateStr: '2026-05-26', dayNameNp: 'मंगलबार', tithiNp: 'दशमी', nakshatraNp: 'हस्त', timeWindowNp: 'बिहान १०:३० देखि दिउँसो ०३:१५ सम्म', descriptionNp: 'हस्त नक्षत्र, अमृत काल, सुयोग्य विवाह मुहूर्त', descriptionEn: 'Hasta nakshatra wedding muhurat' },
-    { id: 'm4-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 8, bsMonthNameNp: 'मंसिर', bsDay: 7, bsDateStr: '2083-08-07', adDateStr: '2026-11-22', dayNameNp: 'आइतबार', tithiNp: 'त्रयोदशी', nakshatraNp: 'अनुराधा', timeWindowNp: 'बिहान ०९:०० देखि दिउँसो ०२:०० सम्म', descriptionNp: 'मार्गशीर्ष अनुराधा नक्षत्र विवाह लग्न', descriptionEn: 'Auspicious winter wedding muhurat' },
-    { id: 'm5-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 8, bsMonthNameNp: 'मंसिर', bsDay: 18, bsDateStr: '2083-08-18', adDateStr: '2026-12-03', dayNameNp: 'बिहीबार', tithiNp: 'नवमी', nakshatraNp: 'उत्तराषाढा', timeWindowNp: 'बिहान ११:०० देखि दिउँसो ०४:३० सम्म', descriptionNp: 'उत्तराषाढा नक्षत्र, देवगुरु वृहस्पति दृष्टि', descriptionEn: 'Prime Vivaha Muhurat' },
-    { id: 'm6-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 10, bsMonthNameNp: 'माघ', bsDay: 14, bsDateStr: '2083-10-14', adDateStr: '2027-01-27', dayNameNp: 'बुधबार', tithiNp: 'पञ्चमी', nakshatraNp: 'रेवती', timeWindowNp: 'बिहान ०८:४५ देखि दिउँसो १२:३० सम्म', descriptionNp: 'वसन्त पञ्चमी पूर्वसन्ध्या शुभ विवाह लगन', descriptionEn: 'Magh wedding muhurat' },
-    { id: 'm7-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 11, bsMonthNameNp: 'फागुन', bsDay: 8, bsDateStr: '2083-11-08', adDateStr: '2027-02-19', dayNameNp: 'शुक्रबार', tithiNp: 'द्वादशी', nakshatraNp: 'पुष्य', timeWindowNp: 'बिहान १०:०० देखि दिउँसो ०३:०० सम्म', descriptionNp: 'पुष्य नक्षत्र, अमृत सिद्धि योग', descriptionEn: 'Pushya nakshatra vivaha muhurat' },
+    { id: 'm4-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 8, bsMonthNameNp: 'मंसिर', bsDay: 7, bsDateStr: '2083-08-07', adDateStr: '2026-11-23', dayNameNp: 'सोमबार', tithiNp: 'त्रयोदशी', nakshatraNp: 'अनुराधा', timeWindowNp: 'बिहान ०९:०० देखि दिउँसो ०२:०० सम्म', descriptionNp: 'मार्गशीर्ष अनुराधा नक्षत्र विवाह लग्न', descriptionEn: 'Auspicious winter wedding muhurat' },
+    { id: 'm5-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 8, bsMonthNameNp: 'मंसिर', bsDay: 18, bsDateStr: '2083-08-18', adDateStr: '2026-12-04', dayNameNp: 'शुक्रबार', tithiNp: 'नवमी', nakshatraNp: 'उत्तराषाढा', timeWindowNp: 'बिहान ११:०० देखि दिउँसो ०४:३० सम्म', descriptionNp: 'उत्तराषाढा नक्षत्र, देवगुरु वृहस्पति दृष्टि', descriptionEn: 'Prime Vivaha Muhurat' },
+    { id: 'm6-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 10, bsMonthNameNp: 'माघ', bsDay: 14, bsDateStr: '2083-10-14', adDateStr: '2027-01-28', dayNameNp: 'बिहीबार', tithiNp: 'पञ्चमी', nakshatraNp: 'रेवती', timeWindowNp: 'बिहान ०८:४५ देखि दिउँसो १२:३० सम्म', descriptionNp: 'वसन्त पञ्चमी पूर्वसन्ध्या शुभ विवाह लगन', descriptionEn: 'Magh wedding muhurat' },
+    { id: 'm7-2083', type: 'MARRIAGE', typeNameNp: 'विवाह लगन', typeNameEn: 'Marriage Muhurat', bsYear: 2083, bsMonth: 11, bsMonthNameNp: 'फागुन', bsDay: 8, bsDateStr: '2083-11-08', adDateStr: '2027-02-20', dayNameNp: 'शनिबार', tithiNp: 'द्वादशी', nakshatraNp: 'पुष्य', timeWindowNp: 'बिहान १०:०० देखि दिउँसो ०३:०० सम्म', descriptionNp: 'पुष्य नक्षत्र, अमृत सिद्धि योग', descriptionEn: 'Pushya nakshatra vivaha muhurat' },
     { id: 'b1-2083', type: 'BRATABANDHA', typeNameNp: 'ब्रतबन्ध लगन', typeNameEn: 'Upanayana Muhurat', bsYear: 2083, bsMonth: 1, bsMonthNameNp: 'बैशाख', bsDay: 22, bsDateStr: '2083-01-22', adDateStr: '2026-05-05', dayNameNp: 'मंगलबार', tithiNp: 'चतुर्थी', nakshatraNp: 'मूल', timeWindowNp: 'बिहान ०७:३० देखि ११:०० सम्म', descriptionNp: 'उपनयन संस्कार, गायत्री मन्त्रोपदेश लगन', descriptionEn: 'Bratabandha Upanayana Muhurat' },
     { id: 'b2-2083', type: 'BRATABANDHA', typeNameNp: 'ब्रतबन्ध लगन', typeNameEn: 'Upanayana Muhurat', bsYear: 2083, bsMonth: 2, bsMonthNameNp: 'जेठ', bsDay: 18, bsDateStr: '2083-02-18', adDateStr: '2026-06-01', dayNameNp: 'सोमबार', tithiNp: 'प्रतिपदा', nakshatraNp: 'ज्येष्ठा', timeWindowNp: 'बिहान ०८:०० देखि १२:१५ सम्म', descriptionNp: 'सोमवार ज्येष्ठा नक्षत्र उपनयन लग्न', descriptionEn: 'Bratabandha ritual window' },
-    { id: 'b3-2083', type: 'BRATABANDHA', typeNameNp: 'ब्रतबन्ध लगन', typeNameEn: 'Upanayana Muhurat', bsYear: 2083, bsMonth: 10, bsMonthNameNp: 'माघ', bsDay: 22, bsDateStr: '2083-10-22', adDateStr: '2027-02-04', dayNameNp: 'बिहीबार', tithiNp: 'सप्तमी', nakshatraNp: 'अश्विनी', timeWindowNp: 'बिहान ०९:३० देखि दिउँसो ०१:०० सम्म', descriptionNp: 'अश्विनी नक्षत्र ब्रतबन्ध संस्कार', descriptionEn: 'Magh Bratabandha window' },
-    { id: 'b4-2083', type: 'BRATABANDHA', typeNameNp: 'ब्रतबन्ध लगन', typeNameEn: 'Upanayana Muhurat', bsYear: 2083, bsMonth: 11, bsMonthNameNp: 'फागुन', bsDay: 19, bsDateStr: '2083-11-19', adDateStr: '2027-03-02', dayNameNp: 'मंगलबार', tithiNp: 'दशमी', nakshatraNp: 'मृगशिरा', timeWindowNp: 'बिहान ०७:४५ देखि दिउँसो १२:०० सम्म', descriptionNp: 'फाल्गुन मृगशिरा ब्रतबन्ध लग्न', descriptionEn: 'Falgun Bratabandha date' },
+    { id: 'b3-2083', type: 'BRATABANDHA', typeNameNp: 'ब्रतबन्ध लगन', typeNameEn: 'Upanayana Muhurat', bsYear: 2083, bsMonth: 10, bsMonthNameNp: 'माघ', bsDay: 22, bsDateStr: '2083-10-22', adDateStr: '2027-02-05', dayNameNp: 'शुक्रबार', tithiNp: 'सप्तमी', nakshatraNp: 'अश्विनी', timeWindowNp: 'बिहान ०९:३० देखि दिउँसो ०१:०० सम्म', descriptionNp: 'अश्विनी नक्षत्र ब्रतबन्ध संस्कार', descriptionEn: 'Magh Bratabandha window' },
+    { id: 'b4-2083', type: 'BRATABANDHA', typeNameNp: 'ब्रतबन्ध लगन', typeNameEn: 'Upanayana Muhurat', bsYear: 2083, bsMonth: 11, bsMonthNameNp: 'फागुन', bsDay: 19, bsDateStr: '2083-11-19', adDateStr: '2027-03-03', dayNameNp: 'बुधबार', tithiNp: 'दशमी', nakshatraNp: 'मृगशिरा', timeWindowNp: 'बिहान ०७:४५ देखि दिउँसो १२:०० सम्म', descriptionNp: 'फाल्गुन मृगशिरा ब्रतबन्ध लग्न', descriptionEn: 'Falgun Bratabandha date' },
     { id: 'g1-2083', type: 'GRIHA_PRAVESH', typeNameNp: 'गृह प्रवेश मुहूर्त', typeNameEn: 'Housewarming Muhurat', bsYear: 2083, bsMonth: 1, bsMonthNameNp: 'बैशाख', bsDay: 15, bsDateStr: '2083-01-15', adDateStr: '2026-04-28', dayNameNp: 'मंगलबार', tithiNp: 'द्वादशी', nakshatraNp: 'उत्तराफाल्गुनी', timeWindowNp: 'बिहान ०६:३० देखि ०९:४५ सम्म', descriptionNp: 'नवनिर्मित भवन प्रवेश तथा वास्तु पूजा', descriptionEn: 'New home entry & Vastu Puja' },
-    { id: 'g2-2083', type: 'GRIHA_PRAVESH', typeNameNp: 'गृह प्रवेश मुहूर्त', typeNameEn: 'Housewarming Muhurat', bsYear: 2083, bsMonth: 7, bsMonthNameNp: 'कार्तिक', bsDay: 21, bsDateStr: '2083-07-21', adDateStr: '2026-11-06', dayNameNp: 'शुक्रबार', tithiNp: 'चतुर्दशी', nakshatraNp: 'चित्रा', timeWindowNp: 'बिहान ०७:०० देखि १०:३० सम्म', descriptionNp: 'दीपावली पूर्व गृह प्रवेश मंगल मुहूर्त', descriptionEn: 'Kartik Griha Pravesh window' },
-    { id: 'g3-2083', type: 'GRIHA_PRAVESH', typeNameNp: 'गृह प्रवेश मुहूर्त', typeNameEn: 'Housewarming Muhurat', bsYear: 2083, bsMonth: 10, bsMonthNameNp: 'माघ', bsDay: 18, bsDateStr: '2083-10-18', adDateStr: '2027-01-31', dayNameNp: 'आइतबार', tithiNp: 'तृतीया', nakshatraNp: 'धनिष्ठा', timeWindowNp: 'बिहान ०८:१५ देखि ११:४५ सम्म', descriptionNp: 'माघ धनिष्ठा नक्षत्र गृह प्रवेश', descriptionEn: 'Magh House entry date' },
+    { id: 'g2-2083', type: 'GRIHA_PRAVESH', typeNameNp: 'गृह प्रवेश मुहूर्त', typeNameEn: 'Housewarming Muhurat', bsYear: 2083, bsMonth: 7, bsMonthNameNp: 'कार्तिक', bsDay: 21, bsDateStr: '2083-07-21', adDateStr: '2026-11-07', dayNameNp: 'शनिबार', tithiNp: 'चतुर्दशी', nakshatraNp: 'चित्रा', timeWindowNp: 'बिहान ०७:०० देखि १०:३० सम्म', descriptionNp: 'दीपावली पूर्व गृह प्रवेश मंगल मुहूर्त', descriptionEn: 'Kartik Griha Pravesh window' },
+    { id: 'g3-2083', type: 'GRIHA_PRAVESH', typeNameNp: 'गृह प्रवेश मुहूर्त', typeNameEn: 'Housewarming Muhurat', bsYear: 2083, bsMonth: 10, bsMonthNameNp: 'माघ', bsDay: 18, bsDateStr: '2083-10-18', adDateStr: '2027-02-01', dayNameNp: 'सोमबार', tithiNp: 'तृतीया', nakshatraNp: 'धनिष्ठा', timeWindowNp: 'बिहान ०८:१५ देखि ११:४५ सम्म', descriptionNp: 'माघ धनिष्ठा नक्षत्र गृह प्रवेश', descriptionEn: 'Magh House entry date' },
     { id: 'p1-2083', type: 'PASNI', typeNameNp: 'पास्नी / अन्नप्राशन', typeNameEn: 'First Rice Feeding', bsYear: 2083, bsMonth: 2, bsMonthNameNp: 'जेठ', bsDay: 8, bsDateStr: '2083-02-08', adDateStr: '2026-05-22', dayNameNp: 'शुक्रबार', tithiNp: 'षष्ठी', nakshatraNp: 'पुनर्वसु', timeWindowNp: 'बिहान ०९:०० देखि ११:३० सम्म', descriptionNp: 'शिशु अन्नप्राशन तथा पास्नी संस्कार', descriptionEn: 'Infant Annaprashan Muhurat' },
     { id: 'p2-2083', type: 'PASNI', typeNameNp: 'पास्नी / अन्नप्राशन', typeNameEn: 'First Rice Feeding', bsYear: 2083, bsMonth: 5, bsMonthNameNp: 'भदौ', bsDay: 12, bsDateStr: '2083-05-12', adDateStr: '2026-08-28', dayNameNp: 'शुक्रबार', tithiNp: 'द्वितीया', nakshatraNp: 'पूर्वाभाद्रपदा', timeWindowNp: 'बिहान ०८:३० देखि ११:०० सम्म', descriptionNp: 'भदौ पास्नी शुभ मुहूर्त', descriptionEn: 'Bhadra Pasni Timing' },
     { id: 'p3-2083', type: 'PASNI', typeNameNp: 'पास्नी / अन्नप्राशन', typeNameEn: 'First Rice Feeding', bsYear: 2083, bsMonth: 9, bsMonthNameNp: 'पुस', bsDay: 19, bsDateStr: '2083-09-19', adDateStr: '2027-01-03', dayNameNp: 'आइतबार', tithiNp: 'एकादशी', nakshatraNp: 'भरणी', timeWindowNp: 'बिहान १०:०० देखि १२:१५ सम्म', descriptionNp: 'पुस महिना पास्नी लगन', descriptionEn: 'Poush Pasni Timing' },
@@ -538,7 +540,7 @@ export function getGovernmentHolidays(year: number = 2083): PublicHolidayItem[] 
   return baseHolidays.map((h, idx) => {
     const adDateObj = rawBsToJsDate(year, h.bsMonthNum, h.bsDay);
     const dayOfWeek = adDateObj.getDay();
-    const adDateStr = adDateObj.toISOString().split('T')[0];
+    const adDateStr = formatLocalYmd(adDateObj);
 
     return {
       id: `h-${year}-${idx + 1}`,
@@ -594,7 +596,7 @@ export function generateBsMonthData(bsYear: number, bsMonth: number): CalendarMo
     const adDay = adDateObj.getDate();
     const adMonthShort = adDateObj.toLocaleDateString('en-US', { month: 'short' });
     const adYear = adDateObj.getFullYear();
-    const adDateStr = adDateObj.toISOString().split('T')[0];
+    const adDateStr = formatLocalYmd(adDateObj);
     const adDateFormatted = `${adDay} ${adMonthShort} ${adYear}`;
 
     // Tithi calculation (approximate cycle of 15 Shukla + 15 Krishna)
@@ -728,9 +730,11 @@ export function convertAdToBsDetailed(adDateStr: string) {
     const y = parseInt(parts[0], 10);
     const m = parseInt(parts[1], 10);
     const d = parseInt(parts[2], 10);
+    if (!Number.isFinite(y) || !Number.isFinite(m) || !Number.isFinite(d)) {
+      throw new Error('Invalid AD date string');
+    }
     const jsDate = new Date(y, m - 1, d);
-
-    const bsRes = rawJsDateToBs(jsDate);
+    const bsRes = rawAdYmdToBs(y, m, d);
     const bsYear = bsRes.year;
     const bsMonth = bsRes.month;
     const bsDay = bsRes.day;
@@ -748,15 +752,18 @@ export function convertAdToBsDetailed(adDateStr: string) {
       adDateFormatted: `${d} ${jsDate.toLocaleDateString('en-US', { month: 'long' })} ${y}`,
     };
   } catch (e) {
+    const fallbackDate = new Date();
+    const bsRes = rawJsDateToBs(fallbackDate);
+    const dayOfWeek = fallbackDate.getDay();
     return {
-      bsYear: 2083,
-      bsMonth: 4,
-      bsDay: 21,
-      bsDateStr: '2083-04-21',
-      bsDateNp: 'वि.सं. २०८३ श्रावण २१',
-      bsDateEn: 'BS 2083 Shrawan 21',
-      dayOfWeekNp: 'बिहीबार',
-      dayOfWeekEn: 'Thursday',
+      bsYear: bsRes.year,
+      bsMonth: bsRes.month,
+      bsDay: bsRes.day,
+      bsDateStr: `${bsRes.year}-${String(bsRes.month).padStart(2, '0')}-${String(bsRes.day).padStart(2, '0')}`,
+      bsDateNp: `वि.सं. ${toNepaliDigits(bsRes.year)} ${BS_MONTHS_NP[bsRes.month - 1]} ${toNepaliDigits(bsRes.day)}`,
+      bsDateEn: `BS ${bsRes.year} ${BS_MONTHS_EN[bsRes.month - 1]} ${bsRes.day}`,
+      dayOfWeekNp: BS_DAYS_NP[dayOfWeek],
+      dayOfWeekEn: BS_DAYS_EN[dayOfWeek],
       adDateFormatted: adDateStr,
     };
   }

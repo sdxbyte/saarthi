@@ -1,4 +1,4 @@
-import { rawBsToJsDate, rawJsDateToBs } from '../services/nepaliCalendarFullData';
+import { formatLocalYmd, rawAdYmdToBs, rawBsToJsDate, rawJsDateToBs } from '../services/nepaliCalendarFullData';
 
 // Simplified accurate BS/AD converter and live timezone/clock helper
 export interface LiveClockInfo {
@@ -50,8 +50,7 @@ export function convertAdToBs(adDateStr: string): string {
     const year = parseInt(parts[0], 10);
     const month = parseInt(parts[1], 10);
     const day = parseInt(parts[2], 10);
-    const dateObj = new Date(year, month - 1, day);
-    const bsDate = rawJsDateToBs(dateObj);
+    const bsDate = rawAdYmdToBs(year, month, day);
     return `${bsDate.year} ${monthNamesNp[bsDate.month - 1]} ${bsDate.day}`;
   } catch (e) {
     const parts = adDateStr.split('-');
@@ -111,7 +110,7 @@ export function getLiveClockData(date: Date = new Date()): LiveClockInfo {
   const dayName = daysEn[date.getDay()];
   const monthName = monthsEn[date.getMonth()];
   const adDateStr = `${date.getDate()} ${monthName} ${date.getFullYear()} (${dayName})`;
-  const adDateIso = date.toISOString().split('T')[0];
+  const adDateIso = formatLocalYmd(date);
 
   const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useLiveData } from '../../utils/liveDataEngine';
 import { CdscIpoCheckResult } from '../../services/cdscIpoResultService';
+import { getDateInTimeZone } from '../../services/nepaliCalendarFullData';
 import {
   NEPAL_CAPITALS_DIRECTORY,
   composeBoid,
@@ -168,6 +169,7 @@ export const NepseMarketView: React.FC<NepseMarketViewProps> = ({ currentLang })
     e.preventDefault();
     const cleanBoid = effectiveBoid.trim().replace(/\D/g, '');
     if (!cleanBoid || cleanBoid.length !== 16) {
+      const npNow = getDateInTimeZone(new Date(), 'Asia/Kathmandu');
       setCheckResult({
         success: false,
         status: 'INVALID_BOID',
@@ -176,8 +178,8 @@ export const NepseMarketView: React.FC<NepseMarketViewProps> = ({ currentLang })
         messageNp: 'कृपया वैध १६ अंकको BOID वा ८ अंकको डिम्याट आइडी प्रविष्ट गर्नुहोस्।',
         dataSource: 'CDS & Clearing Limited (CDSC)',
         verifiedAtIso: new Date().toISOString(),
-        adDate: new Date().toISOString().slice(0, 10),
-        bsDate: '',
+        adDate: npNow.adDateStr,
+        bsDate: `${npNow.bsDateStr} B.S.`,
         officialPortalUrl: 'https://iporesult.cdsc.com.np',
       });
       return;
@@ -203,6 +205,7 @@ export const NepseMarketView: React.FC<NepseMarketViewProps> = ({ currentLang })
       const data: CdscIpoCheckResult = await response.json();
       setCheckResult(data);
     } catch (err: any) {
+      const npNow = getDateInTimeZone(new Date(), 'Asia/Kathmandu');
       setCheckResult({
         success: false,
         status: 'UNAVAILABLE',
@@ -211,8 +214,8 @@ export const NepseMarketView: React.FC<NepseMarketViewProps> = ({ currentLang })
         messageNp: 'सीडीएससी सर्भर जडान त्रुटि: आधिकारिक तथ्याङ्क हाल उपलब्ध छैन।',
         dataSource: 'CDS & Clearing Limited (CDSC)',
         verifiedAtIso: new Date().toISOString(),
-        adDate: new Date().toISOString().slice(0, 10),
-        bsDate: '',
+        adDate: npNow.adDateStr,
+        bsDate: `${npNow.bsDateStr} B.S.`,
         officialPortalUrl: 'https://iporesult.cdsc.com.np',
         error: err.message,
       });

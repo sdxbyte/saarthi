@@ -41,7 +41,8 @@ import {
   getSubhaMuhurats,
   toNepaliDigits,
 } from '../../services/nepaliCalendarService';
-import { getBsDateFromAdDate, getLiveClockData } from '../../utils/bsAdConverter';
+import { rawAdYmdToBs } from '../../services/nepaliCalendarFullData';
+import { useGlobalTime } from '../../context/GlobalTimeContext';
 import { useSyncAuth } from '../../context/SyncAuthContext';
 import { Card } from '../ui';
 
@@ -51,8 +52,19 @@ interface CalendarBsAdViewProps {
 
 export const CalendarBsAdView: React.FC<CalendarBsAdViewProps> = ({ currentLang }) => {
   const isNe = currentLang === 'ne';
-  const liveClock = getLiveClockData(new Date());
-  const liveBs = getBsDateFromAdDate(new Date());
+  const { timeState } = useGlobalTime();
+  const liveBsRaw = useMemo(
+    () => rawAdYmdToBs(timeState.adYear, timeState.adMonth, timeState.adDay),
+    [timeState.adYear, timeState.adMonth, timeState.adDay]
+  );
+  const liveBs = useMemo(
+    () => ({
+      year: liveBsRaw.year,
+      monthIndex: liveBsRaw.month - 1,
+      day: liveBsRaw.day,
+    }),
+    [liveBsRaw.year, liveBsRaw.month, liveBsRaw.day]
+  );
   const { upsertKeeperItem } = useSyncAuth();
 
   const [activeTab, setActiveTab] = useState<
@@ -76,9 +88,7 @@ export const CalendarBsAdView: React.FC<CalendarBsAdViewProps> = ({ currentLang 
   const [convBsYear, setConvBsYear] = useState<number>(liveBs.year);
   const [convBsMonth, setConvBsMonth] = useState<number>(liveBs.monthIndex + 1);
   const [convBsDay, setConvBsDay] = useState<number>(liveBs.day);
-  const [convAdDateInput, setConvAdDateInput] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [convAdDateInput, setConvAdDateInput] = useState<string>(timeState.adDateIso);
 
   const [birthYear, setBirthYear] = useState<number>(2055);
   const [birthMonth, setBirthMonth] = useState<number>(5);
@@ -254,11 +264,11 @@ export const CalendarBsAdView: React.FC<CalendarBsAdViewProps> = ({ currentLang 
           {/* Live Dual Clock & Actions */}
           <div className="flex flex-wrap items-center gap-3 bg-[#102A4C] border border-blue-800/60 p-3 rounded-xl">
             <div className="text-left sm:text-right">
-              <div className="text-sm font-semibold text-white font-mono">
-                {liveClock.bsDateNp}
+              <div className="text-sm font-semibold text-white font-mono tabular-nums">
+                {timeState.bsFormattedNp}
               </div>
-              <div className="text-[11px] text-blue-200 font-mono">
-                {liveClock.adDateStr} · {liveClock.gmtOffsetStr}
+              <div className="text-[11px] text-blue-200 font-mono tabular-nums">
+                {timeState.adDateFormatted} · {timeState.time12h} {timeState.tzAbbrev}
               </div>
             </div>
             <div className="h-7 w-px bg-blue-800 hidden sm:block" />

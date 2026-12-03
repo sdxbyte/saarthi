@@ -19,6 +19,7 @@ import {
   signInWithGoogleCredentialToken,
   signOutFirebaseAccount,
 } from '../lib/firebase';
+import { getDateInTimeZone } from '../services/nepaliCalendarFullData';
 import {
   offlineDb,
   SixStateSyncStatus,
@@ -504,7 +505,7 @@ export const SyncAuthProvider: React.FC<{
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `saarthi-local-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `saarthi-local-backup-${getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr}.json`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -512,7 +513,7 @@ export const SyncAuthProvider: React.FC<{
   }, []);
 
   const exportAllUserDataJson = useCallback(() => {
-    const adDate = new Date().toISOString().slice(0, 10);
+    const adDate = getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr;
     return JSON.stringify(
       {
         platform: 'SAARTHI',

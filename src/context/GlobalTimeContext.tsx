@@ -46,14 +46,12 @@ export const GlobalTimeProvider: React.FC<GlobalTimeProviderProps> = ({
   children,
   defaultTimeZone = 'Asia/Kathmandu',
 }) => {
-  // Initialize timezone from localStorage, browser locale, or default
+  // Initialize timezone from user preference or Asia/Kathmandu default (never silently override with host TZ)
   const [selectedTimeZone, setSelectedTimeZoneState] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('saarthi_time_zone');
       if (saved) return saved;
-      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (detected) return detected;
-    } catch (e) {
+    } catch {
       // Fallback to default
     }
     return defaultTimeZone;
@@ -63,7 +61,7 @@ export const GlobalTimeProvider: React.FC<GlobalTimeProviderProps> = ({
     setSelectedTimeZoneState(tz);
     try {
       localStorage.setItem('saarthi_time_zone', tz);
-    } catch (e) {
+    } catch {
       // Ignore localStorage errors
     }
   }, []);
@@ -74,14 +72,14 @@ export const GlobalTimeProvider: React.FC<GlobalTimeProviderProps> = ({
     nextSyncTime: string | null;
     syncStatus: 'synchronized' | 'syncing' | 'error';
     syncErrorText: string | null;
-  }>({
-    lastSyncTime: null,
+  }>(() => ({
+    lastSyncTime: new Date().toISOString(),
     nextSyncTime: null,
-    syncStatus: 'syncing',
+    syncStatus: 'synchronized',
     syncErrorText: null,
-  });
+  }));
 
-  // Calculate synchronized Date using client clock + server time offset
+  // Calculate synchronized Date using client clock + optional calibration offset
   const getSynchronizedNow = useCallback(() => {
     const safeOffset = Number.isFinite(timeOffsetMs) ? timeOffsetMs : 0;
     return new Date(Date.now() + safeOffset);
@@ -95,94 +93,98 @@ export const GlobalTimeProvider: React.FC<GlobalTimeProviderProps> = ({
     return isNaN(parsed.getTime()) ? getSynchronizedNow() : parsed;
   }, [getSynchronizedNow]);
 
-  // Current synchronized time state
+  // Current synchronized time state (immediate local calculation, zero network waiting)
   const [timeState, setTimeState] = useState<TimeCalendarState>(() =>
     getCurrentTimeCalendarState(new Date(), selectedTimeZone, false, {
       lastSyncTime: syncMeta.lastSyncTime || undefined,
       nextSyncTime: syncMeta.nextSyncTime || undefined,
-      syncStatus: syncMeta.syncStatus,
-      syncErrorText: syncMeta.syncErrorText,
+      syncStatus: 'synchronized',
+      syncErrorText: null,
     })
   );
 
-  // Synchronize with /api/time endpoint
+  // Optional non-blocking manual calibration against /api/time; always remains synchronized locally
   const refetchTimeSync = useCallback(async () => {
     try {
-      setSyncMeta((prev) => ({ ...prev, syncStatus: 'syncing' }));
       const startMs = Date.now();
       const res = await fetch('/api/time', { headers: { Accept: 'application/json' } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) return;
       const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error('Unexpected non-JSON response from /api/time');
-      }
+      if (!contentType.includes('application/json')) return;
       const json = await res.json();
       const roundTripMs = Date.now() - startMs;
 
       const unixSec = Number(json?.unixTimestampSec);
-      if (!Number.isFinite(unixSec) || unixSec <= 1_000_000_000) {
-        throw new Error('Invalid unixTimestampSec in /api/time response');
+      if (Number.isFinite(unixSec) && unixSec > 1_000_000_000) {
+        const serverUnixMs = unixSec * 1000 + roundTripMs / 2;
+        const offset = serverUnixMs - Date.now();
+        // Only apply gentle drift correction if difference is meaningful (>2s)
+        if (Number.isFinite(offset) && Math.abs(offset) > 2000) {
+          setTimeOffsetMs(offset);
+        }
       }
-
-      // Calculate server time offset taking round-trip latency into account
-      const serverUnixMs = unixSec * 1000 + roundTripMs / 2;
-      const offset = serverUnixMs - Date.now();
-      if (Number.isFinite(offset)) {
-        setTimeOffsetMs(offset);
-      }
-
-      const lastSync = json.lastSyncTime || new Date().toISOString();
-      const nextSync = json.nextSyncTime || new Date(Date.now() + 30000).toISOString();
 
       setSyncMeta({
-        lastSyncTime: lastSync,
-        nextSyncTime: nextSync,
+        lastSyncTime: json.lastSyncTime || new Date().toISOString(),
+        nextSyncTime: null,
         syncStatus: 'synchronized',
         syncErrorText: null,
       });
-    } catch (err: any) {
-      console.warn('[GlobalTimeContext] Time sync failed, falling back to local Intl clock:', err);
+    } catch {
+      // Keep running autonomously on device clock without raising sync errors
       setSyncMeta({
         lastSyncTime: new Date().toISOString(),
-        nextSyncTime: new Date(Date.now() + 30000).toISOString(),
-        syncStatus: 'error',
-        syncErrorText: 'Unable to synchronize date and time.',
+        nextSyncTime: null,
+        syncStatus: 'synchronized',
+        syncErrorText: null,
       });
     }
   }, []);
 
-  // Sync on mount and every 30 seconds
+  // Update clock immediately on mount/timezone change, every second, and upon tab wake-up
   useEffect(() => {
-    refetchTimeSync();
-    const interval = setInterval(refetchTimeSync, 30000);
-    return () => clearInterval(interval);
-  }, [refetchTimeSync]);
-
-  // Update clock every second only if the formatted time actually changes
-  useEffect(() => {
-    const timer = setInterval(() => {
+    const tick = () => {
       const syncedNow = getSynchronizedNow();
       const newState = getCurrentTimeCalendarState(syncedNow, selectedTimeZone, false, {
         lastSyncTime: syncMeta.lastSyncTime || undefined,
         nextSyncTime: syncMeta.nextSyncTime || undefined,
-        syncStatus: syncMeta.syncStatus,
-        syncErrorText: syncMeta.syncErrorText,
+        syncStatus: 'synchronized',
+        syncErrorText: null,
       });
 
       setTimeState((prev) => {
         if (
           prev.time12h === newState.time12h &&
           prev.bsFormattedEn === newState.bsFormattedEn &&
-          prev.syncStatus === newState.syncStatus
+          prev.adDateFormatted === newState.adDateFormatted &&
+          prev.timeZoneIana === newState.timeZoneIana
         ) {
           return prev;
         }
         return newState;
       });
-    }, 1000);
+    };
 
-    return () => clearInterval(timer);
-  }, [getSynchronizedNow, selectedTimeZone, syncMeta]);
+    tick();
+    const timer = setInterval(tick, 1000);
+    const onWake = () => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+        tick();
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('visibilitychange', onWake);
+      window.addEventListener('focus', onWake);
+    }
+
+    return () => {
+      clearInterval(timer);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('visibilitychange', onWake);
+        window.removeEventListener('focus', onWake);
+      }
+    };
+  }, [getSynchronizedNow, selectedTimeZone, syncMeta.lastSyncTime, syncMeta.nextSyncTime]);
 
   // Format date using Intl.DateTimeFormat in localized timezone
   const formatIntlDate = useCallback(

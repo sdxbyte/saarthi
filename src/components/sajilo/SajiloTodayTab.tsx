@@ -128,7 +128,7 @@ export const SajiloTodayTab: React.FC<SajiloTodayTabProps> = ({
                 {currentLang === 'ne' ? 'आजको मिति तथा समय' : 'NEPAL STANDARD DATE & TIME'}
               </span>
               <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                {timeState.tzAbbrev} · UTC +05:45
+                {timeState.tzAbbrev} · {timeState.gmtOffsetStr}
               </span>
             </div>
 

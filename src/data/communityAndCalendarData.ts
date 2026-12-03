@@ -1,7 +1,7 @@
 import { CalendarDay, NewsArticle } from '../types';
 
 export const MOCK_CALENDAR_2083: CalendarDay[] = [
-  { bsDate: '2083-04-21', bsDay: 21, bsMonth: 'Shrawan', bsYear: 2083, adDate: '2026-08-06', dayOfWeek: 'Thursday', tithi: 'Navami', tithiNp: 'नवमी', festival: 'Shrawan Sombar Vrata / Current Date', festivalNp: 'श्रावण व्रत / आजको मिति', isHoliday: false },
+  { bsDate: '2083-04-21', bsDay: 21, bsMonth: 'Shrawan', bsYear: 2083, adDate: '2026-08-06', dayOfWeek: 'Thursday', tithi: 'Navami', tithiNp: 'नवमी', festival: 'Shrawan Sombar Vrata', festivalNp: 'श्रावण व्रत तथा पूजा', isHoliday: false },
   { bsDate: '2083-04-22', bsDay: 22, bsMonth: 'Shrawan', bsYear: 2083, adDate: '2026-08-07', dayOfWeek: 'Friday', tithi: 'Dashami', tithiNp: 'दशमी', isHoliday: false },
   { bsDate: '2083-04-26', bsDay: 26, bsMonth: 'Shrawan', bsYear: 2083, adDate: '2026-08-11', dayOfWeek: 'Tuesday', tithi: 'Trayodashi', tithiNp: 'त्रयोदशी', festival: 'Shrawan Sombar Snan', festivalNp: 'श्रावण स्नान', isHoliday: false },
   { bsDate: '2083-05-03', bsDay: 3, bsMonth: 'Bhadra', bsYear: 2083, adDate: '2026-08-19', dayOfWeek: 'Wednesday', tithi: 'Ashtami', tithiNp: 'अष्टमी', festival: 'Shree Krishna Janmashtami', festivalNp: 'श्री कृष्ण जन्माष्टमी', isHoliday: true },
@@ -9,8 +9,8 @@ export const MOCK_CALENDAR_2083: CalendarDay[] = [
   { bsDate: '2083-06-03', bsDay: 3, bsMonth: 'Ashwin', bsYear: 2083, adDate: '2026-09-19', dayOfWeek: 'Saturday', tithi: 'National Day', tithiNp: 'संविधान दिवस', festival: 'Constitution Day of Nepal', festivalNp: 'संविधान दिवस (राष्ट्रिय बिदा)', isHoliday: true },
   { bsDate: '2083-06-25', bsDay: 25, bsMonth: 'Ashwin', bsYear: 2083, adDate: '2026-10-11', dayOfWeek: 'Sunday', tithi: 'Pratipada', tithiNp: 'प्रतिपदा', festival: 'Ghatasthapana (Dashain Begins)', festivalNp: 'घटस्थापना (दशैं आरम्भ)', isHoliday: true },
   { bsDate: '2083-06-29', bsDay: 29, bsMonth: 'Ashwin', bsYear: 2083, adDate: '2026-10-15', dayOfWeek: 'Thursday', tithi: 'Dashami', tithiNp: 'विजया दशमी', festival: 'Vijaya Dashami (Main Dashain Tika)', festivalNp: 'बडा दशैँ मुख्य टिका', isHoliday: true },
-  { bsDate: '2083-07-22', bsDay: 22, bsMonth: 'Kartik', bsYear: 2083, adDate: '2026-11-07', dayOfWeek: 'Saturday', tithi: 'Aunsi', tithiNp: 'औंशी', festival: 'Laxmi Puja (Tihar)', festivalNp: 'लक्ष्मी पूजा (तिहार)', isHoliday: true },
-  { bsDate: '2083-07-24', bsDay: 24, bsMonth: 'Kartik', bsYear: 2083, adDate: '2026-11-09', dayOfWeek: 'Monday', tithi: 'Dwitiya', tithiNp: 'द्वितीया', festival: 'Bhai Tika (Tihar)', festivalNp: 'भाइटीका (तिहार)', isHoliday: true },
+  { bsDate: '2083-07-22', bsDay: 22, bsMonth: 'Kartik', bsYear: 2083, adDate: '2026-11-08', dayOfWeek: 'Sunday', tithi: 'Aunsi', tithiNp: 'औंशी', festival: 'Laxmi Puja (Tihar)', festivalNp: 'लक्ष्मी पूजा (तिहार)', isHoliday: true },
+  { bsDate: '2083-07-24', bsDay: 24, bsMonth: 'Kartik', bsYear: 2083, adDate: '2026-11-10', dayOfWeek: 'Tuesday', tithi: 'Dwitiya', tithiNp: 'द्वितीया', festival: 'Bhai Tika (Tihar)', festivalNp: 'भाइटीका (तिहार)', isHoliday: true },
 ];
 
 export const MOCK_CALENDAR_2081 = MOCK_CALENDAR_2083; // Backward compatibility alias

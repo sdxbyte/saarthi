@@ -21,6 +21,7 @@ import { useLiveData } from '../../utils/liveDataEngine';
 import { BullionRateItem, calculateJewelleryCost } from '../../services/goldData';
 import { ForexCurrencyRate, getFallbackNrbForexRates } from '../../services/forexData';
 import { NocFuelTariff, NocRegionalTariffs } from '../../services/nocFuelService';
+import { getDateInTimeZone } from '../../services/nepaliCalendarFullData';
 
 interface ForexGoldFuelViewProps {
   currentLang: 'en' | 'ne';
@@ -221,7 +222,7 @@ export const ForexGoldFuelView: React.FC<ForexGoldFuelViewProps> = ({
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `SAARTHI_Forex_Rates_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute('download', `SAARTHI_Forex_Rates_${getDateInTimeZone(new Date(), 'Asia/Kathmandu').adDateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

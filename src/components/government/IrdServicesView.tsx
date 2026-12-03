@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { getDateInTimeZone } from '../../services/nepaliCalendarFullData';
 import {
   FileCheck,
   Search,
@@ -147,7 +148,7 @@ export const IrdServicesView: React.FC<IrdServicesViewProps> = ({ currentLang, t
     if (clearancePan.length >= 8) {
       setClearanceResult({
         status: 'VERIFIED',
-        issueDate: '2083-04-21',
+        issueDate: getDateInTimeZone(new Date(), 'Asia/Kathmandu').bsDateStr,
         taxPayerName: clearancePan in MOCK_PAN_DB ? MOCK_PAN_DB[clearancePan].nameEn : `Taxpayer PAN ${clearancePan}`,
         taxReturnCategory: 'D-03 (Audited Return Verified)',
       });
